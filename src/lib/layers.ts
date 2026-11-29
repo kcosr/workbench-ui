@@ -116,9 +116,31 @@ let listening = false;
 /** Called after every stack change (useLayerOpened). */
 const watchers = new Set<() => void>();
 
+/**
+ * The stack in Escape and paint order: a non-blocking layer (a drawer) sits
+ * beneath the blocking layers above its nearest open ancestor, so a modal it
+ * isn't nested in, and everything over that modal (its own popovers and
+ * dialogs), keeps Escape and focus. Nested in the modal, it stays above it.
+ * Blocking layers, the ones with focus traps, keep the stack's order.
+ */
+function ordered(): Layer[] {
+  const order: Layer[] = [];
+  for (const layer of stack) {
+    let floor = -1;
+    order.forEach((l, i) => {
+      if (layer.ancestors.includes(l.id)) floor = i;
+    });
+    const cover = layer.blocking
+      ? -1
+      : order.findIndex((l, i) => i > floor && l.blocking);
+    order.splice(cover >= 0 ? cover : order.length, 0, layer);
+  }
+  return order;
+}
+
 function onEscape(e: KeyboardEvent): void {
   if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
-  const top = stack[stack.length - 1];
+  const top = ordered().pop();
   if (!top) return;
   e.preventDefault();
   top.close();
@@ -130,7 +152,7 @@ function onEscape(e: KeyboardEvent): void {
  * calc(var(--wb-z-overlay) + var(--wb-z-depth)). Set through CSSOM.
  */
 function restack(): void {
-  stack.forEach((layer, i) => {
+  ordered().forEach((layer, i) => {
     layer.surface?.current?.style.setProperty("--wb-z-depth", String(i + 1));
   });
 }
@@ -193,22 +215,8 @@ export function useLayerHandle(
     // Descendants that registered first (same commit: child effects run
     // before parents) must stay above this layer.
     const firstDescendant = stack.findIndex((l) => l.ancestors.includes(id));
-    let at = firstDescendant >= 0 ? firstDescendant : stack.length;
-    if (!blocking) {
-      // A non-blocking layer goes beneath the lowest blocking layer above its
-      // nearest open ancestor (a modal it isn't nested in), so that layer and
-      // everything over it (the modal's own popovers and dialogs) keep
-      // Escape and focus. Nested in the modal, it stays above the modal.
-      let floor = -1;
-      stack.forEach((l, i) => {
-        if (parent.includes(l.id)) floor = i;
-      });
-      const cover = stack.findIndex(
-        (l, i) => i > floor && i < at && l.blocking,
-      );
-      if (cover >= 0) at = cover;
-    }
-    stack.splice(at, 0, layer);
+    if (firstDescendant >= 0) stack.splice(firstDescendant, 0, layer);
+    else stack.push(layer);
     changed();
     return () => {
       const i = stack.findIndex((l) => l.id === id);
@@ -217,7 +225,7 @@ export function useLayerHandle(
     };
   }, [active, blocking, id, parent, surface]);
   const scope = useMemo(() => [...parent, id], [parent, id]);
-  const isTop = useMemo(() => () => stack[stack.length - 1]?.id === id, [id]);
+  const isTop = useMemo(() => () => ordered().pop()?.id === id, [id]);
   return useMemo(() => ({ scope, isTop }), [scope, isTop]);
 }
 
@@ -242,7 +250,7 @@ export function useLayer(
 export function topLayer():
   | { close: () => void; blocking: boolean }
   | undefined {
-  return stack[stack.length - 1];
+  return ordered().pop();
 }
 
 /** True while a modal-like layer (modal, palette, popover, menu) is open. */
@@ -252,10 +260,11 @@ export function hasBlockingLayer(): boolean {
 
 /** Is a blocking layer that isn't nested in layer `id` above it? */
 function covered(id: number): boolean {
-  const i = stack.findIndex((l) => l.id === id);
+  const order = ordered();
+  const i = order.findIndex((l) => l.id === id);
   return (
     i >= 0 &&
-    stack.slice(i + 1).some((l) => l.blocking && !l.ancestors.includes(id))
+    order.slice(i + 1).some((l) => l.blocking && !l.ancestors.includes(id))
   );
 }
 

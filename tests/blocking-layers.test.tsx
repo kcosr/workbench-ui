@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +14,7 @@ import {
   Modal,
   OverlayScope,
   topLayer,
+  useFocusTrap,
   useLayer,
 } from "../src";
 
@@ -21,13 +23,64 @@ const depth = (el: Element | null | undefined) =>
     "--wb-z-depth",
   );
 
-/** A non-blocking layer with a portaled surface, as a custom side panel. */
-function Panel({ label, onClose }: { label: string; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const layers = useLayer(true, onClose, false, ref);
+/**
+ * A custom layer with a portaled surface (non-blocking: a side panel). Its
+ * content stays mounted while it is not `active`; `surface` swaps the
+ * surface for a new element.
+ */
+function Panel({
+  label,
+  onClose,
+  blocking = false,
+  active = true,
+  surface = "first",
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  blocking?: boolean;
+  active?: boolean;
+  surface?: "first" | "second";
+  children?: ReactNode;
+}) {
+  const first = useRef<HTMLDivElement | null>(null);
+  const second = useRef<HTMLDivElement | null>(null);
+  const ref = surface === "first" ? first : second;
+  const layers = useLayer(active, onClose, blocking, ref);
   return createPortal(
     <OverlayScope layers={layers}>
-      <div ref={ref} role="region" aria-label={label} />
+      <div key={surface} ref={ref} role="region" aria-label={label}>
+        {children}
+      </div>
+    </OverlayScope>,
+    document.body,
+  );
+}
+
+/**
+ * A blocking layer with a focus trap that closes and reopens while its
+ * content stays mounted, as a narrow-screen menu does.
+ */
+function Sheet({
+  label,
+  open,
+  onClose,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const layers = useLayer(open, onClose, true, ref);
+  useFocusTrap(ref, open, { layers });
+  return createPortal(
+    <OverlayScope layers={layers}>
+      <div ref={ref} role="region" aria-label={label}>
+        <button>in {label}</button>
+        {children}
+      </div>
     </OverlayScope>,
     document.body,
   );
@@ -359,5 +412,405 @@ describe("a dialog opened over an open drawer", () => {
     expect(rotate).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(closed).toEqual(["modal", "drawer"]);
+  });
+});
+
+/** Named layers that are open until closed; closing one logs its name. */
+function useOpen(closed: string[]) {
+  const [shut, setShut] = useState<readonly string[]>([]);
+  return {
+    on: (name: string) => !shut.includes(name),
+    close: (name: string) => () => {
+      closed.push(name);
+      setShut((s) => [...s, name]);
+    },
+  };
+}
+const dialog = (name: string) => screen.getByRole("dialog", { name });
+const modalRoot = (name: string) => dialog(name).parentElement;
+const region = (name: string) => screen.getByRole("region", { name });
+type User = ReturnType<typeof userEvent.setup>;
+async function escape(user: User, n: number) {
+  for (let i = 0; i < n; i++) await user.keyboard("{Escape}");
+}
+/** The focus trap of `el` is the active one: Tab stays inside it. */
+async function tabStaysIn(user: User, el: HTMLElement) {
+  for (let i = 0; i < 3; i++) {
+    await user.tab();
+    expect(el.contains(document.activeElement)).toBe(true);
+  }
+}
+
+describe("layers that mount together while a dialog is open", () => {
+  // Effects run children first: a nested layer registers before the layer
+  // it is nested in.
+
+  it("a dialog holding a non-blocking layer: both above the open dialog", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({ later }: { later: boolean }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              first
+            </Modal>
+          ) : null}
+          {later && on("B") ? (
+            <Modal open onClose={close("B")} title="B">
+              {on("C") ? <Panel label="C" onClose={close("C")} /> : null}
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host later={false} />);
+    view.rerender(<Host later />);
+    expect(depth(modalRoot("A"))).toBe("1");
+    expect(depth(modalRoot("B"))).toBe("2");
+    expect(depth(region("C"))).toBe("3");
+    await tabStaysIn(user, dialog("B"));
+    await escape(user, 3);
+    expect(closed).toEqual(["C", "B", "A"]);
+  });
+
+  it("a dialog holding a drawer holding a non-blocking layer: all above the open dialog", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({ later }: { later: boolean }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              first
+            </Modal>
+          ) : null}
+          {later && on("B") ? (
+            <Modal open onClose={close("B")} title="B">
+              {on("D") ? (
+                <Drawer title="D" onClose={close("D")}>
+                  {on("C") ? <Panel label="C" onClose={close("C")} /> : null}
+                </Drawer>
+              ) : null}
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host later={false} />);
+    view.rerender(<Host later />);
+    // A 1, B 2, the drawer 3, its panel 4.
+    expect(depth(modalRoot("A"))).toBe("1");
+    expect(depth(modalRoot("B"))).toBe("2");
+    expect(depth(region("C"))).toBe("4");
+    expect(screen.getByRole("complementary", { name: "D" })).toHaveFocus();
+    await tabStaysIn(user, dialog("B"));
+    await escape(user, 4);
+    expect(closed).toEqual(["C", "D", "B", "A"]);
+  });
+
+  it("a drawer holding a non-blocking layer: both beneath the open dialog", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({ later }: { later: boolean }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              first
+            </Modal>
+          ) : null}
+          {later && on("D") ? (
+            <Drawer title="D" onClose={close("D")}>
+              {on("C") ? <Panel label="C" onClose={close("C")} /> : null}
+            </Drawer>
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host later={false} />);
+    view.rerender(<Host later />);
+    // The drawer 1, its panel 2 (above the drawer, not left over the
+    // dialog), the dialog 3.
+    expect(depth(region("C"))).toBe("2");
+    expect(depth(modalRoot("A"))).toBe("3");
+    await tabStaysIn(user, dialog("A"));
+    await escape(user, 1);
+    expect(closed).toEqual(["A"]);
+    expect(screen.getByRole("complementary", { name: "D" })).toHaveFocus();
+    await escape(user, 2);
+    expect(closed).toEqual(["A", "C", "D"]);
+  });
+});
+
+describe("layers that register again while a dialog is open", () => {
+  // The stack and the focus traps are registered separately; they must keep
+  // naming the same dialog.
+
+  it("a non-blocking layer holding a dialog, under a later dialog, stays put when it becomes blocking", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({ later, blocking }: { later: boolean; blocking: boolean }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("P") ? (
+            <Panel label="P" blocking={blocking} onClose={close("P")}>
+              {on("C") ? (
+                <Modal open onClose={close("C")} title="C">
+                  <button>in C</button>
+                </Modal>
+              ) : null}
+            </Panel>
+          ) : null}
+          {later && on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              <button>in A</button>
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host later={false} blocking={false} />);
+    view.rerender(<Host later blocking={false} />);
+    view.rerender(<Host later blocking />);
+    expect(depth(region("P"))).toBe("1");
+    expect(depth(modalRoot("C"))).toBe("2");
+    expect(depth(modalRoot("A"))).toBe("3");
+    expect(dialog("A").contains(document.activeElement)).toBe(true);
+    await tabStaysIn(user, dialog("A"));
+    await escape(user, 3);
+    expect(closed).toEqual(["A", "C", "P"]);
+  });
+
+  it("a dialog whose scope array is replaced moves above a later dialog, with focus and its trap", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({
+      scope,
+      later,
+    }: {
+      scope: readonly number[];
+      later: boolean;
+    }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          <OverlayScope layers={scope}>
+            {on("C") ? (
+              <Modal open onClose={close("C")} title="C">
+                <button>in C</button>
+              </Modal>
+            ) : null}
+          </OverlayScope>
+          {later && on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              <button>in A</button>
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    const scope: readonly number[] = [];
+    const view = render(<Host scope={scope} later={false} />);
+    view.rerender(<Host scope={scope} later />);
+    expect(depth(modalRoot("C"))).toBe("1");
+    expect(depth(modalRoot("A"))).toBe("2");
+    expect(dialog("A").contains(document.activeElement)).toBe(true);
+    // An equivalent array: C registers its layer and its trap again.
+    view.rerender(<Host scope={[]} later />);
+    expect(depth(modalRoot("A"))).toBe("1");
+    expect(depth(modalRoot("C"))).toBe("2");
+    expect(dialog("C").contains(document.activeElement)).toBe(true);
+    await tabStaysIn(user, dialog("C"));
+    await escape(user, 2);
+    expect(closed).toEqual(["C", "A"]);
+  });
+
+  it("a non-blocking layer that closes and reopens around its open dialog leaves a later dialog on top", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({ later, active }: { later: boolean; active: boolean }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("P") ? (
+            <Panel label="P" active={active} onClose={close("P")}>
+              {on("C") ? (
+                <Modal open onClose={close("C")} title="C">
+                  <button>in C</button>
+                </Modal>
+              ) : null}
+            </Panel>
+          ) : null}
+          {later && on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              <button>in A</button>
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host later={false} active />);
+    view.rerender(<Host later active />);
+    view.rerender(<Host later active={false} />);
+    expect(depth(modalRoot("C"))).toBe("1");
+    expect(depth(modalRoot("A"))).toBe("2");
+    view.rerender(<Host later active />);
+    expect(depth(region("P"))).toBe("1");
+    expect(depth(modalRoot("C"))).toBe("2");
+    expect(depth(modalRoot("A"))).toBe("3");
+    expect(dialog("A").contains(document.activeElement)).toBe(true);
+    await tabStaysIn(user, dialog("A"));
+    await escape(user, 3);
+    expect(closed).toEqual(["A", "C", "P"]);
+  });
+
+  it("a covered non-blocking layer whose surface changes stays beneath the dialog", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({ surface }: { surface: "first" | "second" }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              first
+            </Modal>
+          ) : null}
+          {on("D") ? (
+            <Panel label="D" surface={surface} onClose={close("D")} />
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host surface="first" />);
+    expect(depth(region("D"))).toBe("1");
+    expect(depth(modalRoot("A"))).toBe("2");
+    const before = region("D");
+    view.rerender(<Host surface="second" />);
+    // The new surface element gets the layer's depth.
+    expect(region("D")).not.toBe(before);
+    expect(depth(region("D"))).toBe("1");
+    expect(depth(modalRoot("A"))).toBe("2");
+    await tabStaysIn(user, dialog("A"));
+    await escape(user, 2);
+    expect(closed).toEqual(["A", "D"]);
+  });
+
+  it("a blocking layer with a trap that closes and reopens over its covered panel comes back above the dialog", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    function Host({
+      later,
+      panel,
+      open,
+    }: {
+      later: boolean;
+      panel: boolean;
+      open: boolean;
+    }) {
+      const { on, close } = useOpen(closed);
+      return (
+        <>
+          {on("M") ? (
+            <Sheet label="M" open={open} onClose={close("M")}>
+              {panel && on("D") ? (
+                <Panel label="D" onClose={close("D")} />
+              ) : null}
+            </Sheet>
+          ) : null}
+          {later && on("A") ? (
+            <Modal open onClose={close("A")} title="A">
+              <button>in A</button>
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    const view = render(<Host later={false} panel={false} open />);
+    view.rerender(<Host later panel={false} open />);
+    // The panel opens inside M while A is over M: above M, beneath A.
+    view.rerender(<Host later panel open />);
+    expect(depth(region("M"))).toBe("1");
+    expect(depth(region("D"))).toBe("2");
+    expect(depth(modalRoot("A"))).toBe("3");
+    view.rerender(<Host later panel open={false} />);
+    expect(depth(region("D"))).toBe("1");
+    expect(depth(modalRoot("A"))).toBe("2");
+    // Reopened, M takes focus and its trap is the active one: M and its
+    // panel are above A.
+    view.rerender(<Host later panel open />);
+    expect(depth(modalRoot("A"))).toBe("1");
+    expect(depth(region("M"))).toBe("2");
+    expect(depth(region("D"))).toBe("3");
+    expect(region("M").contains(document.activeElement)).toBe(true);
+    await tabStaysIn(user, region("M"));
+    await escape(user, 3);
+    expect(closed).toEqual(["D", "M", "A"]);
+  });
+});
+
+describe("a drawer inside a layer that is not open", () => {
+  // A layer provides its scope while inactive (a narrow-screen menu that is
+  // closed): the drawer's chain names a layer that is not in the stack.
+  function Host({
+    closed,
+    drawer,
+    menu,
+  }: {
+    closed: string[];
+    drawer: boolean;
+    menu: boolean;
+  }) {
+    const { on, close } = useOpen(closed);
+    return (
+      <>
+        {on("A") ? (
+          <Modal open onClose={close("A")} title="A">
+            <button>in A</button>
+          </Modal>
+        ) : null}
+        {on("S") ? (
+          <Panel label="S" blocking active={menu} onClose={close("S")}>
+            {drawer && on("D") ? (
+              <Drawer title="D" onClose={close("D")} />
+            ) : null}
+          </Panel>
+        ) : null}
+      </>
+    );
+  }
+
+  it("goes beneath a dialog that is open", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    const view = render(<Host closed={closed} drawer={false} menu={false} />);
+    view.rerender(<Host closed={closed} drawer menu={false} />);
+    // The drawer 1, the dialog 2.
+    expect(depth(modalRoot("A"))).toBe("2");
+    expect(dialog("A").contains(document.activeElement)).toBe(true);
+    await tabStaysIn(user, dialog("A"));
+    await escape(user, 1);
+    expect(closed).toEqual(["A"]);
+    expect(screen.getByRole("complementary", { name: "D" })).toHaveFocus();
+    await escape(user, 1);
+    expect(closed).toEqual(["A", "D"]);
+  });
+
+  it("is above the dialog once that layer opens over it", async () => {
+    const user = userEvent.setup();
+    const closed: string[] = [];
+    const view = render(<Host closed={closed} drawer={false} menu={false} />);
+    view.rerender(<Host closed={closed} drawer menu={false} />);
+    view.rerender(<Host closed={closed} drawer menu />);
+    // The dialog 1, the layer 2, the drawer nested in it 3.
+    expect(depth(modalRoot("A"))).toBe("1");
+    expect(depth(region("S"))).toBe("2");
+    await escape(user, 3);
+    expect(closed).toEqual(["D", "S", "A"]);
   });
 });
