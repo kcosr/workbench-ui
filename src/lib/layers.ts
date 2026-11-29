@@ -5,7 +5,8 @@
  *   document-level Escape handler closes the top-most one. Blocking layers
  *   also disable list shortcuts (j/k/Enter/o) while open. Layers nested in
  *   the React tree always sit above their ancestors, even when both mount in
- *   the same commit.
+ *   the same commit. A non-blocking layer (a drawer) that opens while a
+ *   blocking layer it isn't nested in is open (a modal) goes beneath it.
  * - Portal ownership: an overlay rendered inside another (a combobox listbox
  *   in a popover, a popover in a modal) is portaled to <body> but still
  *   counts as "inside" its parent for outside-click, focus-leave and
@@ -21,6 +22,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { ReactNode, RefObject } from "react";
 
@@ -111,6 +113,8 @@ interface Layer {
 const stack: Layer[] = [];
 let seq = 0;
 let listening = false;
+/** Called after every stack change (useLayerOpened). */
+const watchers = new Set<() => void>();
 
 function onEscape(e: KeyboardEvent): void {
   if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
@@ -147,11 +151,19 @@ function syncListener(): void {
   }
 }
 
+function changed(): void {
+  restack();
+  syncListener();
+  for (const watcher of watchers) watcher();
+}
+
 /**
  * Register a dismissable layer while `active`. Escape calls `close` when this
  * is the top-most layer. Components that handle Escape themselves (a filter
  * input clearing its text) call `e.stopPropagation()` or `e.preventDefault()`.
- * Pass the portaled root as `surface` to paint it in stack order.
+ * Pass the portaled root as `surface` to paint it in stack order. A
+ * non-blocking layer that opens while a blocking layer it isn't nested in is
+ * open goes beneath that layer, which stays top-most until it closes.
  *
  * Returns a scope chain and a stable isTop() callback for custom shortcuts.
  * Pass scope to <OverlayScope layers={…}> so nested layers stack above it.
@@ -181,15 +193,27 @@ export function useLayerHandle(
     // Descendants that registered first (same commit: child effects run
     // before parents) must stay above this layer.
     const firstDescendant = stack.findIndex((l) => l.ancestors.includes(id));
-    if (firstDescendant >= 0) stack.splice(firstDescendant, 0, layer);
-    else stack.push(layer);
-    restack();
-    syncListener();
+    let at = firstDescendant >= 0 ? firstDescendant : stack.length;
+    if (!blocking) {
+      // A non-blocking layer goes beneath the lowest blocking layer above its
+      // nearest open ancestor (a modal it isn't nested in), so that layer and
+      // everything over it (the modal's own popovers and dialogs) keep
+      // Escape and focus. Nested in the modal, it stays above the modal.
+      let floor = -1;
+      stack.forEach((l, i) => {
+        if (parent.includes(l.id)) floor = i;
+      });
+      const cover = stack.findIndex(
+        (l, i) => i > floor && i < at && l.blocking,
+      );
+      if (cover >= 0) at = cover;
+    }
+    stack.splice(at, 0, layer);
+    changed();
     return () => {
       const i = stack.findIndex((l) => l.id === id);
       if (i >= 0) stack.splice(i, 1);
-      restack();
-      syncListener();
+      changed();
     };
   }, [active, blocking, id, parent, surface]);
   const scope = useMemo(() => [...parent, id], [parent, id]);
@@ -224,6 +248,58 @@ export function topLayer():
 /** True while a modal-like layer (modal, palette, popover, menu) is open. */
 export function hasBlockingLayer(): boolean {
   return stack.some((l) => l.blocking);
+}
+
+/** Is a blocking layer that isn't nested in layer `id` above it? */
+function covered(id: number): boolean {
+  const i = stack.findIndex((l) => l.id === id);
+  return (
+    i >= 0 &&
+    stack.slice(i + 1).some((l) => l.blocking && !l.ancestors.includes(id))
+  );
+}
+
+function watch(onChange: () => void): () => void {
+  watchers.add(onChange);
+  return () => {
+    watchers.delete(onChange);
+  };
+}
+
+/**
+ * Kit-internal. Runs `open` once, from an effect, when the layer ending
+ * `scope` can first take focus: as it mounts, or, when it opened beneath a
+ * blocking layer (a drawer under a modal), once that layer has closed and
+ * restored focus. `deferred` tells which.
+ */
+export function useLayerOpened(
+  scope: readonly number[],
+  open: (deferred: boolean) => void,
+): void {
+  // Layer ids start at 1.
+  const id = scope[scope.length - 1] ?? 0;
+  // Re-render when a blocking layer covers or uncovers it. The effect reads
+  // the live stack: the layer registers after its first render.
+  const isCovered = useSyncExternalStore(
+    watch,
+    () => covered(id),
+    () => false,
+  );
+  const latest = useRef(open);
+  useLayoutEffect(() => {
+    latest.current = open;
+  });
+  const state = useRef<"mounted" | "deferred" | "open">("mounted");
+  useEffect(() => {
+    if (state.current === "open") return;
+    if (covered(id)) {
+      state.current = "deferred";
+      return;
+    }
+    const deferred = state.current === "deferred";
+    state.current = "open";
+    latest.current(deferred);
+  }, [id, isCovered]);
 }
 
 // ---------------------------------------------------------------- focus
