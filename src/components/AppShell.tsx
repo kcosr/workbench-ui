@@ -726,7 +726,7 @@ export function AppShell({
             <header className="wb-narrow-bar">
               <IconButton
                 ref={menuButton}
-                icon="list"
+                icon="menu"
                 label="Menu"
                 aria-expanded={menuOpen}
                 aria-controls={paneId}

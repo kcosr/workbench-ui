@@ -172,6 +172,7 @@ const PATHS = {
     </>
   ),
   list: <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />,
+  menu: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
   layers: (
     <>
       <path d="M8 2l6 3-6 3-6-3z" />
