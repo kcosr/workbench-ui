@@ -105,7 +105,7 @@ describe("SegLinks", () => {
 });
 
 describe("sidebar focus", () => {
-  it("expanding from the rail moves focus into the sidebar", async () => {
+  it("places rail controls after the expand button and moves focus into the sidebar on expansion", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("t:rail:collapsed", "1");
     render(
@@ -116,13 +116,19 @@ describe("sidebar focus", () => {
             <button>first filter</button>
           </Sidebar>
         }
+        sidebarRail={<button>Browse views</button>}
         sidebarStorageKey="t:rail"
       >
         <Main>main</Main>
       </AppShell>,
     );
-    await user.click(screen.getByRole("button", { name: "Show sidebar" }));
+    const expand = screen.getByRole("button", { name: "Show sidebar" });
+    expand.focus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Browse views" })).toHaveFocus();
+    await user.click(expand);
     expect(screen.getByRole("button", { name: "first filter" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Browse views" })).toBeNull();
   });
 });
 

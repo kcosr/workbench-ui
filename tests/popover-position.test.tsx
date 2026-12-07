@@ -3,6 +3,37 @@ import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { expect, it, vi } from "vitest";
 import { Popover } from "../src";
+import { computePosition } from "../src/lib/position";
+
+it("top-aligns a right-start popover beside its anchor", () => {
+  expect(
+    computePosition(
+      { top: 96, bottom: 126, left: 6, right: 36 },
+      { width: 240, height: 180 },
+      "right-start",
+      { width: 900, height: 650 },
+    ),
+  ).toEqual({ top: 96, left: 42 });
+});
+
+it("uses the left side when it has more room and clamps to the viewport", () => {
+  expect(
+    computePosition(
+      { top: 500, bottom: 530, left: 850, right: 880 },
+      { width: 240, height: 180 },
+      "right-start",
+      { width: 900, height: 650 },
+    ),
+  ).toEqual({ top: 462, left: 604 });
+  expect(
+    computePosition(
+      { top: 3, bottom: 33, left: 122, right: 158 },
+      { width: 240, height: 180 },
+      "right-start",
+      { width: 280, height: 650 },
+    ),
+  ).toEqual({ top: 8, left: 32 });
+});
 
 it("sizes to a separate layout anchor while preserving trigger focus and dismissal", async () => {
   const user = userEvent.setup();

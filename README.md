@@ -984,8 +984,9 @@ where it makes sense.
 
 ### Shell
 
-- `AppShell({ topBar?, sidebar?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
+- `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
   `SidebarToggle()`, `useAppShell()` (`{ hasSidebar, sidebarCollapsed, toggleSidebar, showSidebar, hideSidebar, sidebarId, mainId, narrow, menuOpen, openMenu, closeMenu }`), `SkipLink({ targetId?, children? })`.
+  `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed.
   `narrow`: see [Narrow screens](#narrow-screens).
 - `TopBar({ children })`, `Brand({ name, icon? = "pulse", href? })`
   (`icon={null}`: the name alone, no mark),
@@ -1540,7 +1541,7 @@ state, so disable it while its action runs.
 - `Icon({ name, title?, size? })` — 16px stroke icons; `iconNames` lists them
   (pull request and issue states, merge, commit, fork, branch, tag, star, sparkles, pin,
   diff, comment, gear, user(s), shield(-check), key, lock/unlock, search,
-  x, check, chevrons, plus/minus, trash, pencil, copy, external, refresh,
+  x, check, chevrons, plus/minus, trash, pencil, compose, copy, external, refresh,
   pause, play, filter, sun, moon, monitor, log-out, list, menu, calendar, clock,
   alert(-circle), info, help, eye(-off), more, grip, arrows, database, server,
   activity, trending-up, file(-text), code, braces, sidebar, command, home,
@@ -1676,6 +1677,8 @@ state, so disable it while its action runs.
   to the anchor. Set `positionRef` to a containing element to position against
   it while keeping focus and dismissal tied to the trigger. `matchWidth`
   sizes the panel to that element and follows its size changes.
+  `placement="right-start"` aligns its top edge with the anchor and can move it
+  to the left when there is more room.
 - `Menu({ label, items, trigger, placement? })` — `trigger(props)` renders
   the button (spread `props`); items `{ id, label, icon?, hint?, onSelect?, href?, external?, danger?, disabled?, checked? }`,
   `{ type: "separator" }`, `{ type: "heading", label, sub? }`. Arrow keys,

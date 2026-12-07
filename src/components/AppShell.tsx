@@ -31,6 +31,8 @@ export interface AppShellProps {
   topBar?: ReactNode;
   /** <Sidebar>; omit on settings-style pages. */
   sidebar?: ReactNode;
+  /** Optional controls below the expand button in the collapsed desktop rail. */
+  sidebarRail?: ReactNode;
   /**
    * A media query ("(max-width: 900px)") under which the sidebar leaves the
    * layout: a bar atop the main pane holds a Menu button that opens the
@@ -241,6 +243,7 @@ function cssPx(el: Element, name: string): number {
 export function AppShell({
   topBar,
   sidebar,
+  sidebarRail,
   narrow: narrowQuery,
   narrowMenu = "drawer",
   narrowBar,
@@ -686,6 +689,7 @@ export function AppShell({
               aria-controls={paneId}
               onClick={() => showSidebar({ focus: "first" })}
             />
+            {sidebarRail}
           </div>
         ) : null}
         {hasSidebar ? (
