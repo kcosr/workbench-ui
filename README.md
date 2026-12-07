@@ -1540,7 +1540,7 @@ state, so disable it while its action runs.
   active in the label yourself: ``label={`Visibility: ${current}`}``.
 - `Icon({ name, title?, size? })` — 16px stroke icons; `iconNames` lists them
   (pull request and issue states, merge, commit, fork, branch, tag, star, sparkles, pin,
-  diff, comment, gear, user(s), shield(-check), key, lock/unlock, search,
+  diff, comment, gear, user(s), shield(-check), flag, key, lock/unlock, search,
   x, check, chevrons, plus/minus, trash, pencil, compose, copy, external, refresh,
   pause, play, filter, sun, moon, monitor, log-out, list, menu, calendar, clock,
   alert(-circle), info, help, eye(-off), more, grip, arrows, database, server,
