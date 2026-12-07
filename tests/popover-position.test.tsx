@@ -95,3 +95,33 @@ it("sizes to a separate layout anchor while preserving trigger focus and dismiss
   await user.click(screen.getByRole("button", { name: "Next action" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("leaves body focus alone when a popover opens and closes without taking focus", async () => {
+  const user = userEvent.setup();
+  function Example({ open }: { open: boolean }) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <button ref={trigger}>Choose</button>
+        <Popover
+          open={open}
+          onClose={() => {}}
+          anchorRef={trigger}
+          initialFocus="none"
+          label="Choices"
+        >
+          <input aria-label="Search choices" />
+        </Popover>
+      </>
+    );
+  }
+  const { rerender } = render(<Example open />);
+  expect(document.body).toHaveFocus();
+  rerender(<Example open={false} />);
+  expect(document.body).toHaveFocus();
+
+  rerender(<Example open />);
+  await user.click(screen.getByRole("textbox", { name: "Search choices" }));
+  rerender(<Example open={false} />);
+  expect(screen.getByRole("button", { name: "Choose" })).toHaveFocus();
+});

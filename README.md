@@ -1670,9 +1670,11 @@ state, so disable it while its action runs.
 
 - `Popover({ open, onClose, anchorRef, positionRef?, matchWidth?, placement?, label?, padded?, initialFocus? })`
   — fixed position, clamped to the viewport, closes on outside click, Esc and
-  focus leaving; returns focus to the anchor. `initialFocus` is `"first"`
-  (default), `"container"`, `"none"`, a ref, or `(popover) => element`; it
-  is applied once the popover is positioned. Tab past the last control
+  focus leaving. It returns focus from the popover to the anchor on close.
+  `initialFocus` is `"first"` (default), `"container"`, `"none"`, a ref, or
+  `(popover) => element`. It is applied once the popover is positioned.
+  With `"none"`, closing a popover leaves focus on the document body if it
+  is already there. Tab past the last control
   closes it and continues after the anchor; Shift+Tab from the first returns
   to the anchor. Set `positionRef` to a containing element to position against
   it while keeping focus and dismissal tied to the trigger. `matchWidth`
@@ -2000,10 +2002,10 @@ ancestors (a confirm dialog opened from a drawer closes first, even when both
 mount together). A component that consumes Escape itself (FilterInput
 clearing text, an open combobox, a focused toast) stops propagation; IME composition keys are
 left alone. Modals and the palette trap focus and restore it to the element
-focused when they opened; the drawer and popovers move focus in and return
-it. Overlays portaled from inside another overlay (a combobox listbox in a
-popover, a popover in a modal) count as inside it for outside clicks, focus
-leaving and the focus trap. Focus
+focused when they opened. The drawer and popovers move focus in by default
+and return focus to their triggers. Overlays portaled from inside another
+overlay (a combobox listbox in a popover, a popover in a modal) count as inside
+it for outside clicks, focus leaving and the focus trap. Focus
 rings are 2px accent outlines on `:focus-visible`; text fields use an
 accent border plus 3px halo.
 
