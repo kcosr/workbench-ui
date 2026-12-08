@@ -67,6 +67,7 @@ import {
   useConfirm,
   useToast,
 } from "../../../src";
+import type { SampleShell } from "../App";
 import type { HistoryItem, LinkProps, StatusTone, Tone } from "../../../src";
 
 const TONES: Tone[] = [
@@ -1320,9 +1321,9 @@ function Overlays() {
   );
 }
 
-export function CatalogView({ topBar }: { topBar: ReactNode }) {
+export function CatalogView({ shell }: { shell: SampleShell }) {
   return (
-    <AppShell topBar={topBar}>
+    <AppShell {...shell}>
       <Main
         tint
         label="Component gallery"

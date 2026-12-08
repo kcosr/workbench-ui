@@ -39,6 +39,7 @@ import {
   plural,
   useToast,
 } from "../../../src";
+import type { SampleShell } from "../App";
 import type { DataColumn, IconName, SortState, Tone } from "../../../src";
 import { hrefFor, useRoute } from "../router";
 
@@ -389,7 +390,7 @@ const usd = new Intl.NumberFormat("en-US", {
 
 // ---------------------------------------------------------------- view
 
-export function TablesView({ topBar }: { topBar: ReactNode }) {
+export function TablesView({ shell }: { shell: SampleShell }) {
   const { params, setParams } = useRoute();
   const toast = useToast();
   const [retrying, setRetrying] = useState(false);
@@ -1118,7 +1119,7 @@ export function TablesView({ topBar }: { topBar: ReactNode }) {
 
   return (
     <AppShell
-      topBar={topBar}
+      {...shell}
       sidebar={sidebar}
       sidebarStorageKey="workbench-gallery:sidebar"
       drawer={drawer}

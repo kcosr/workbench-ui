@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 import {
   AppShell,
   Badge,
@@ -24,8 +23,9 @@ import {
   ToolbarTitle,
   useToast,
 } from "../../../src";
+import type { SampleShell } from "../App";
 
-export function SettingsView({ topBar }: { topBar: ReactNode }) {
+export function SettingsView({ shell }: { shell: SampleShell }) {
   const toast = useToast();
   const [capture, setCapture] = useState(true);
   const [interval, setIntervalValue] = useState("30");
@@ -37,7 +37,7 @@ export function SettingsView({ topBar }: { topBar: ReactNode }) {
     /^\d+$/.test(interval) && Number(interval) >= 5 && Number(interval) <= 1440;
 
   return (
-    <AppShell topBar={topBar}>
+    <AppShell {...shell}>
       <Main
         tint
         label="Settings"
