@@ -46,12 +46,7 @@ const NARROW = "(max-width: 900px)";
 /** The sample app's chrome, shared by its pages' shells. */
 export type SampleShell = Pick<
   AppShellProps,
-  | "topBar"
-  | "narrow"
-  | "narrowMenu"
-  | "narrowBar"
-  | "narrowNav"
-  | "keepMenuOpenForLink"
+  "topBar" | "narrow" | "narrowMenu" | "narrowBar" | "narrowNav"
 >;
 
 interface View {
@@ -272,8 +267,6 @@ function Shell() {
         </SidebarFoot>
       </>
     ),
-    // The space switch keeps the menu open on its way to the other space.
-    keepMenuOpenForLink: (link) => !!link.closest(".wb-seg"),
   };
 
   let body: ReactNode;

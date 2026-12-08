@@ -791,8 +791,9 @@ in one scroll container:
   stays at the bottom of the menu when the page has no sidebar. Outside the
   narrow layout `narrowNav` isn't rendered.
 - Links in `narrowNav` close the menu like the sidebar's, and
-  `keepMenuOpenForLink` and `keepMenuOpenAt` apply to them (above, the space
-  switch keeps the menu open to show the other space's sections).
+  `keepMenuOpenForLink` and `keepMenuOpenAt` apply to them: above, the space
+  switch keeps the menu open to show the other space's sections, as long as
+  the same AppShell stays mounted through the navigation.
 - In the narrow bar, `Brand` shows only its mark (the name stays the link's
   accessible name; a brand with `icon={null}` keeps its name) and
   `TopSearch` only its icon, so Menu, the brand, a short title, search and
