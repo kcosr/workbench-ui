@@ -429,9 +429,10 @@ try {
     );
   }
 
-  // Toolbar split: in a narrow main pane (drawer open at 1024), the first
-  // control and the primary action share the first line.
-  for (const width of [1024, 900]) {
+  // Toolbar split: in a narrow main pane (drawer open at 1024 and 960, above
+  // the sample's narrow layout), the first control and the primary action
+  // share the first line.
+  for (const width of [1024, 960]) {
     await page.setViewportSize({ width, height: 700 });
     await page.goto(new URL("?theme=light#/tables?item=g-105", base).href);
     await page.waitForSelector(".wb-toolbar-primary");
