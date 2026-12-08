@@ -1417,7 +1417,9 @@ const cursor = useListCursor({
 Render it in `AppShell`'s `drawer` slot. It is non-modal (`<aside>`), closes
 on Esc (layer stack) and ×, moves focus into itself when it mounts, and on
 close returns focus to `returnFocus()` (e.g. `() => findRowTarget(id)`) or
-the element that had focus when it opened. Keep one mounted drawer while j/k
+the element that had focus when it opened. A drawer that mounts while a modal
+is open goes beneath the modal and opens, focus included, once the modal
+closes. Keep one mounted drawer while j/k
 switch items and pass `resetKey={id}` (scrolls to top). Put `<Tabs>` as the
 first child for drawer tabs. `ref` exposes the `<aside>` for application-owned
 responsive focus behavior. Set `autoFocus={false}` when opening a desktop detail
@@ -1539,7 +1541,7 @@ state, so disable it while its action runs.
   narrows the list. The dot is decorative (`aria-hidden`): say what is
   active in the label yourself: ``label={`Visibility: ${current}`}``.
 - `Icon({ name, title?, size? })` — 16px stroke icons; `iconNames` lists them
-  (pull request and issue states, merge, commit, fork, branch, tag, star, sparkles, pin,
+  (pull request and issue states, merge, commit, fork, branch, tag, ticket, star, sparkles, pin,
   diff, comment, gear, user(s), shield(-check), flag, key, lock/unlock, search,
   x, check, chevrons, plus/minus, trash, pencil, compose, copy, external, refresh,
   pause, play, filter, sun, moon, monitor, log-out, list, menu, calendar, clock,
@@ -1958,7 +1960,8 @@ boundaries.
   `hasTextSelection()` (the click ended a text selection).
 - Layers: `useLayer(active, close, blocking?, surfaceRef?)` (returns the
   layer chain; a portaled `surfaceRef` gets `--wb-z-depth` = its stack
-  position), `useLayerHandle(active, close, blocking?, surfaceRef?)` (returns
+  position; a non-blocking layer opened while a blocking one it isn't nested
+  in is open goes beneath that one), `useLayerHandle(active, close, blocking?, surfaceRef?)` (returns
   `{ scope, isTop }`; `isTop()` is a stable callback reading the live stack,
   false while inactive), `OverlayScope({ layers?, owner? })`, `useOverlayOwner(ref)`,
   `layerDepth()`, `topLayer()`,
@@ -1999,7 +2002,10 @@ boundaries.
 One document-level Escape handler closes the top-most registered layer
 (`useLayer`). Layers nested in the React tree always sit above their
 ancestors (a confirm dialog opened from a drawer closes first, even when both
-mount together). A component that consumes Escape itself (FilterInput
+mount together). A non-blocking layer (a drawer) that opens while a blocking
+layer it isn't nested in is open (a modal, the palette, a popover) goes
+beneath it: that layer keeps focus and Escape until it closes, then the
+drawer moves focus in as if it had just opened. A component that consumes Escape itself (FilterInput
 clearing text, an open combobox, a focused toast) stops propagation; IME composition keys are
 left alone. Modals and the palette trap focus and restore it to the element
 focused when they opened. The drawer and popovers move focus in by default
