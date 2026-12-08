@@ -564,9 +564,16 @@ pinned to its bottom edge:
   below 900px; pick the quiet style to see it as designed.
 
 Sidebar: resizable (drag, ←/→ ±10px, Shift ±40px, Home/End, double-click
-resets) and collapsible (`<SidebarToggle/>` in the top bar, or the button on
-the 44px rail shown while collapsed). Width and collapsed state persist under
-`sidebarStorageKey` and `<key>:collapsed`.
+resets) and collapsible with `<SidebarToggle/>`. Width and collapsed state
+persist under `sidebarStorageKey` and `<key>:collapsed`. While a
+`SidebarToggle` outside the sidebar is mounted (in the top bar), it brings a
+collapsed sidebar back and the sidebar leaves no trace: the main pane takes
+its width, and collapsing keeps focus on the toggle (with focus inside the
+sidebar, focus moves to it). Otherwise, as in a shell without a top bar or
+with its toggle only in the sidebar, a collapsed sidebar leaves a 44px rail
+whose button expands it and focuses its first control (collapsing with focus
+inside the sidebar moves focus to that button). `sidebarRail` content keeps
+the rail in either case and goes below the button.
 
 By default, Drawer is 540px (`wide`: 760px), narrowing at ≤1280px (460/640)
 and ≤1100px (420/540). While a drawer is open the shell keeps the main pane readable:
@@ -986,7 +993,7 @@ where it makes sense.
 
 - `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
   `SidebarToggle()`, `useAppShell()` (`{ hasSidebar, sidebarCollapsed, toggleSidebar, showSidebar, hideSidebar, sidebarId, mainId, narrow, menuOpen, openMenu, closeMenu }`), `SkipLink({ targetId?, children? })`.
-  `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed.
+  `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed, keeping the rail even beside a top-bar `SidebarToggle`.
   `narrow`: see [Narrow screens](#narrow-screens).
 - `TopBar({ children })`, `Brand({ name, icon? = "pulse", href? })`
   (`icon={null}`: the name alone, no mark),
@@ -1237,7 +1244,9 @@ renders them and owns the interaction:
   hides; the row ring follows the first and last visible columns. In short:
   p4 needs a roomy pane (no drawer, 1280+ or a collapsed sidebar), p3
   survives a 1024px window with the sidebar, p2 survives a default drawer.
-  Main widths with the default 268px sidebar (44px rail when collapsed;
+  Main widths with the default 268px sidebar (44px rail when collapsed, as
+  in a shell whose toggle is in the sidebar; beside a top-bar
+  `SidebarToggle` there is no rail and main is 44px wider;
   drawers 540/760, 460/640 at ≤1280, 420/540 at ≤1100, and the sidebar
   collapses automatically when a drawer would leave main under 480):
 

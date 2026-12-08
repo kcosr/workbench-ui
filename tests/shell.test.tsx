@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -29,9 +29,9 @@ function Shell() {
 }
 
 describe("sidebar collapse", () => {
-  it("toggles from the top bar, persists, and shows a rail to expand again", async () => {
+  it("toggles from the top bar and persists; the toggle replaces the rail and keeps focus", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<Shell />);
+    const { container, unmount } = render(<Shell />);
     const toggle = screen.getByRole("button", { name: "Hide sidebar" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(
@@ -40,16 +40,16 @@ describe("sidebar collapse", () => {
     await user.click(toggle);
     expect(screen.queryByRole("complementary", { name: "Filters" })).toBeNull();
     expect(window.localStorage.getItem("t:shell:collapsed")).toBe("1");
+    expect(container.querySelector(".wb-sidebar-rail")).toBeNull();
     expect(
       screen.getAllByRole("button", { name: "Show sidebar" }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(toggle).toHaveFocus();
     unmount();
 
     render(<Shell />);
     expect(screen.queryByRole("complementary", { name: "Filters" })).toBeNull();
-    const rail = screen.getAllByRole("button", { name: "Show sidebar" })[1];
-    if (!rail) throw new Error("no rail");
-    await user.click(rail);
+    await user.click(screen.getByRole("button", { name: "Show sidebar" }));
     expect(
       screen.getByRole("complementary", { name: "Filters" }),
     ).toBeVisible();
@@ -129,6 +129,100 @@ describe("sidebar focus", () => {
     await user.click(expand);
     expect(screen.getByRole("button", { name: "first filter" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Browse views" })).toBeNull();
+  });
+});
+
+describe("collapsed sidebar rail", () => {
+  const rail = (container: HTMLElement) =>
+    container.querySelector(".wb-sidebar-rail");
+
+  it("is shown while no SidebarToggle outside the sidebar can expand it", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("t:no-toggle:collapsed", "1");
+    function Host({ toggleInBar }: { toggleInBar: boolean }) {
+      return (
+        <AppShell
+          topBar={<TopBar>{toggleInBar ? <SidebarToggle /> : "top"}</TopBar>}
+          sidebar={
+            <Sidebar label="Filters">
+              <button>first filter</button>
+              <SidebarToggle />
+            </Sidebar>
+          }
+          sidebarStorageKey="t:no-toggle"
+        >
+          <Main>main</Main>
+        </AppShell>
+      );
+    }
+    const { container, rerender } = render(<Host toggleInBar={false} />);
+    // The toggle inside the collapsed sidebar can't bring it back: the rail can.
+    expect(rail(container)).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(screen.getByRole("button", { name: "first filter" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    expect(
+      within(rail(container) as HTMLElement).getByRole("button", {
+        name: "Show sidebar",
+      }),
+    ).toHaveFocus();
+
+    // A toggle mounted in the top bar takes over; unmounted, the rail returns.
+    rerender(<Host toggleInBar />);
+    expect(rail(container)).toBeNull();
+    rerender(<Host toggleInBar={false} />);
+    expect(rail(container)).not.toBeNull();
+  });
+
+  it("is shown beside a top-bar SidebarToggle when sidebarRail has content", () => {
+    window.localStorage.setItem("t:rail-content:collapsed", "1");
+    const { container } = render(
+      <AppShell
+        topBar={
+          <TopBar>
+            <SidebarToggle />
+          </TopBar>
+        }
+        sidebar={<Sidebar label="Filters">filters</Sidebar>}
+        sidebarRail={<button>Browse views</button>}
+        sidebarStorageKey="t:rail-content"
+      >
+        <Main>main</Main>
+      </AppShell>,
+    );
+    expect(rail(container)).not.toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Show sidebar" }),
+    ).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Browse views" })).toBeTruthy();
+  });
+
+  it("without a rail, collapsing from inside the sidebar moves focus to the top-bar toggle", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <AppShell
+        topBar={
+          <TopBar>
+            <SidebarToggle className="in-bar" />
+          </TopBar>
+        }
+        sidebar={
+          <Sidebar label="Filters">
+            <SidebarToggle />
+          </Sidebar>
+        }
+      >
+        <Main>main</Main>
+      </AppShell>,
+    );
+    const [inBar, inSidebar] = screen.getAllByRole("button", {
+      name: "Hide sidebar",
+    });
+    expect(inBar).toHaveClass("in-bar");
+    await user.click(inSidebar!);
+    expect(rail(container)).toBeNull();
+    expect(inBar).toHaveFocus();
+    expect(inBar).toHaveAccessibleName("Show sidebar");
   });
 });
 
