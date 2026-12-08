@@ -1970,7 +1970,9 @@ style, a muted green in quiet), failed `danger`, running `info`, waiting
   a sidebar), `SettingsSection({ title, description?, actions?, id? })`,
   `SettingsRow({ label, help?, group?, stack?, alignTop? })` — the label
   targets the control inside (Input, Select, Switch, Combobox pick up the id);
-  `group` labels a group (Seg, chips) instead.
+  `group` labels a group (Seg, chips) instead. In a section narrower than
+  560px (a container query, as on a phone) each row puts its label above its
+  control.
 - `Card({ title?, subtitle?, actions?, wide?, headAlign? = "start" | "center" })`
   (inside `.wb-cards` for a 2-column grid; `headAlign="center"` is the
   one-row header that centres actions such as a filter against the title
