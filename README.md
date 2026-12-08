@@ -2177,7 +2177,7 @@ npm run format:check   # Prettier defaults
 node scripts/range-slider-check.mjs http://127.0.0.1:5190/ <dir> # native range keyboard and pointer checks
 node scripts/page-pager-check.mjs http://127.0.0.1:5190/ <dir> # bounded paging, keyboard, loading links and mobile wrapping
 node scripts/shots.mjs http://127.0.0.1:5190/ <dir>   # Playwright screenshots
-node scripts/layout-check.mjs          # Chromium checks: table widths, toolbar split
+node scripts/layout-check.mjs          # Chromium checks: table widths, toolbar split, crowded top bar, phone layout
 node scripts/interaction-check.mjs http://127.0.0.1:5190/ <dir> # drawer resize/persistence, palette steps and copy blocks, both themes
 node scripts/style-check.mjs http://127.0.0.1:5190/ # computed styles: quiet subtrees, Brand spacing, quiet hover contrast, editor size
 ```
@@ -2185,8 +2185,13 @@ node scripts/style-check.mjs http://127.0.0.1:5190/ # computed styles: quiet sub
 `scripts/layout-check.mjs` measures the gallery's hidden layout lab
 (`#/lab`: grow weights against long text, `grow: 0`, fixed widths, caps,
 and crowded toolbars at main 552/1012/1400px) and the toolbar
-split next to a drawer; run it (dev server up) after touching table or
-toolbar CSS. `scripts/interaction-check.mjs` exercises the gallery in light and
+split next to a drawer; then the crowded top bar on desktop (the current tab
+and More whole, also with the bar squeezed; no rail beside its toggle) and
+the top-bar sample on a touch screen at 360×740, 412×915 and 480×1040
+portrait and 740×360 and 915×412 landscape: bar controls inside the
+viewport, on top and apart, the menu's order and links, the drawer over the
+page and settings rows inside their cards. Run it (dev server up) after
+touching table, toolbar or shell CSS. `scripts/interaction-check.mjs` exercises the gallery in light and
 dark Chromium: pointer/keyboard drawer resizing, cancel/reset/persistence,
 viewport fitting at 1024px, the palette drill-down/back/navigation flow, and
 copy blocks against the real clipboard (copy and revert, one scrolling line,
@@ -2207,7 +2212,8 @@ the `#`), and the sample app reads `#/?item=ev-4819` (drawer), `?modal=new`,
 `?palette=1`, `?density=compact`, `?loading=1`, `?refetch=1`,
 `#/rules?rule=r-regex-aws` (wide drawer) and `&draft=1` (draft bar).
 `?crowded=1` (before the `#`) gives the sample app a crowded top bar (space
-switch, five tabs, long status); resize the window to watch it compact.
+switch, five tabs, long status); resize the window to watch it compact, and
+below 900px give way to the narrow bar and its menu.
 `?menu=sheet` (before the `#`) opens the `#/pipelines` sample's narrow menu
 as a full-screen sheet.
 
