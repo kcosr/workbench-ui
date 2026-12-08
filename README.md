@@ -1005,17 +1005,26 @@ where it makes sense.
   button with only `onClick`; otherwise plain text),
   `ThemeMenu({ mode, onChange, label? })`.
 
-  **Crowded bars never clip silently.** TopBar measures its content (on
+  **Crowded bars compact.** TopBar measures its content (on
   resize, web-font loads, re-renders and content changes inside the bar) and, while anything is clipped, applies
   these steps in order: TopSearch's placeholder shrinks (down to 170px);
   the brand name is visually hidden (still the link's name; a brand
   without a mark keeps its name); TopSearch
   becomes its icon button; TopStatus shows `shortLabel` (or only its dot,
   the full label stays for screen readers and `detail` in the tooltip);
-  NavTab icons go. If tabs still don't fit, the last ones (never the current
-  tab) move into a "More" menu at the end of NavTabs, which shows a dot when a
-  moved tab has a count badge. This needs NavTab children directly in
-  NavTabs. Apps don't need their own brand/status hiding rules.
+  NavTab icons go. If tabs or the short label still don't fit, the last tabs
+  (never the current tab) move into a "More" menu at the end of NavTabs,
+  which shows a dot when a moved tab has a count badge. This needs NavTab
+  children directly in NavTabs. Apps don't need their own brand/status
+  hiding rules.
+
+  What the bar guarantees: once tabs are in More, the current tab and More
+  stay whole and tappable, and TopStatus's short label gives way to an
+  ellipsis and then to the dot alone, never painting over the next control.
+  The other controls (toggle, space switches, icon buttons, menus) keep
+  their size, so when even the compacted bar is wider than the window, the
+  end of the bar is cut off. That happens only at phone widths: give such
+  shells the [narrow layout](#narrow-screens), which replaces the top bar.
 
 - `Sidebar({ label, children })`, `SidebarTop`, `SidebarQuick({ note? })`,
   `SidebarNav({ label | title, children })` (a navigation group; see

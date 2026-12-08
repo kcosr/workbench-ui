@@ -363,6 +363,8 @@
   }
   .wb-top-status-short {
     display: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Crowded top bar: TopBar applies these steps in order until everything
@@ -399,6 +401,16 @@
   .wb-topbar[data-wb-status="short"] .wb-top-status-short {
     display: inline;
   }
+  /* The short label gives way to an ellipsis, then to the dot alone: its
+     column can shrink to nothing, the status no narrower than its dot (or
+     icon) and padding, so nothing in it paints over the next control. */
+  .wb-topbar[data-wb-status="short"] .wb-top-status {
+    display: grid;
+    grid-template-columns: auto;
+    grid-auto-columns: minmax(0, max-content);
+    grid-auto-flow: column;
+    min-width: min-content;
+  }
   .wb-topbar[data-wb-nav-icons="off"]
     .wb-nav-tab:not(.wb-nav-more-btn)
     .wb-icon {
@@ -423,6 +435,11 @@
   }
   .wb-nav[data-wb-more] > .wb-nav-more-btn {
     display: flex;
+  }
+  /* Once tabs move into More, the tabs left (at least the current one) and
+     More stay whole: the bar's other items give way first. */
+  .wb-nav[data-wb-more] {
+    min-width: max-content;
   }
   .wb-nav > .wb-nav-more-btn[aria-expanded="true"] {
     background: var(--wb-surface-2);
