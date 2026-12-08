@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
 import {
   AppShell,
   Badge,
@@ -33,6 +32,7 @@ import {
   useHotkey,
   useToast,
 } from "../../../src";
+import type { SampleShell } from "../App";
 import type { DataColumn, IconName, SortState, Tone } from "../../../src";
 import { hrefFor, useRoute } from "../router";
 
@@ -194,7 +194,7 @@ function SourceSearch({
   );
 }
 
-export function RulesView({ topBar }: { topBar: ReactNode }) {
+export function RulesView({ shell }: { shell: SampleShell }) {
   const { params, setParams } = useRoute();
   const toast = useToast();
   const [rules, setRules] = useState(RULES);
@@ -474,7 +474,7 @@ export function RulesView({ topBar }: { topBar: ReactNode }) {
 
   return (
     <AppShell
-      topBar={topBar}
+      {...shell}
       sidebar={sidebar}
       sidebarStorageKey="workbench-gallery:sidebar"
       drawer={drawer}

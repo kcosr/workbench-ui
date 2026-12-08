@@ -414,14 +414,17 @@ describe("showSidebar / hideSidebar", () => {
     ).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("the rail still focuses the first control, and toggling still works", async () => {
+  it("toggling from the top bar still works, keeping focus on the toggle", async () => {
     const user = userEvent.setup();
     render(<Shell />);
-    await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
-    const rail = screen.getAllByRole("button", { name: "Show sidebar" })[1];
-    if (!rail) throw new Error("no rail");
-    await user.click(rail);
-    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+    const toggle = screen.getByRole("button", { name: "Hide sidebar" });
+    await user.click(toggle);
+    expect(screen.queryByRole("complementary", { name: "Filters" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(
+      screen.getByRole("complementary", { name: "Filters" }),
+    ).toBeVisible();
+    expect(toggle).toHaveFocus();
   });
 
   it("do nothing without a sidebar", async () => {

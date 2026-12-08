@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import {
   AppShell,
   Avatar,
@@ -19,6 +18,7 @@ import {
   Time,
   useToast,
 } from "../../../src";
+import type { SampleShell } from "../App";
 import { DECISIONS, PEOPLE, makeEvents } from "../data";
 import { useRoute } from "../router";
 
@@ -59,7 +59,7 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 
-export function PersonView({ topBar }: { topBar: ReactNode }) {
+export function PersonView({ shell }: { shell: SampleShell }) {
   const { path } = useRoute();
   const toast = useToast();
   const id = path.split("/")[2] ?? "u-alice";
@@ -70,7 +70,7 @@ export function PersonView({ topBar }: { topBar: ReactNode }) {
   const events = EVENTS.filter((e) => e.principalId === person.id).slice(0, 5);
 
   return (
-    <AppShell topBar={topBar}>
+    <AppShell {...shell}>
       <Main tint label={person.name}>
         <PageHeader
           back={{ href: "#/", label: "People" }}

@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import {
   AppShell,
   Avatar,
@@ -49,6 +48,7 @@ import {
   useListCursor,
   useToast,
 } from "../../../src";
+import type { SampleShell } from "../App";
 import {
   DECISIONS,
   PEOPLE,
@@ -69,7 +69,7 @@ const RANGES = [
 
 type Status = "all" | Decision;
 
-export function EventsView({ topBar }: { topBar: ReactNode }) {
+export function EventsView({ shell }: { shell: SampleShell }) {
   const route = useRoute();
   const { params, setParams } = route;
   const toast = useToast();
@@ -569,7 +569,7 @@ export function EventsView({ topBar }: { topBar: ReactNode }) {
 
   return (
     <AppShell
-      topBar={topBar}
+      {...shell}
       sidebar={sidebar}
       sidebarStorageKey="workbench-gallery:sidebar"
       drawer={drawer}

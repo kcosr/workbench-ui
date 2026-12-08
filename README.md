@@ -11,9 +11,10 @@ toasts.
 - **React 19** components with no runtime dependencies besides React. Router
   agnostic: works with react-router and with plain hash links.
 - **Desktop first.** Designed for 1280–2560px, usable (no overlap, no
-  clipping) at 1024px. On phones, AppShell's `narrow` layout opens the
-  sidebar over the page from a Menu bar, and controls grow to touch-sized
-  targets (see [Narrow screens](#narrow-screens)).
+  clipping) at 1024px. On phones, AppShell's `narrow` layout replaces the
+  top bar with a Menu bar that opens the navigation and sidebar over the
+  page, and controls grow to touch-sized targets (see
+  [Narrow screens](#narrow-screens)).
 - **CSP safe** for `style-src 'self'` / `script-src 'self'`: no `<style>`
   injection, no inline scripts, no `eval`, fonts are bundled files.
 - **Bundled fonts** from Fontsource 5.3.0: Inter Variable and JetBrains Mono
@@ -564,9 +565,16 @@ pinned to its bottom edge:
   below 900px; pick the quiet style to see it as designed.
 
 Sidebar: resizable (drag, ←/→ ±10px, Shift ±40px, Home/End, double-click
-resets) and collapsible (`<SidebarToggle/>` in the top bar, or the button on
-the 44px rail shown while collapsed). Width and collapsed state persist under
-`sidebarStorageKey` and `<key>:collapsed`.
+resets) and collapsible with `<SidebarToggle/>`. Width and collapsed state
+persist under `sidebarStorageKey` and `<key>:collapsed`. While a
+`SidebarToggle` outside the sidebar is mounted (in the top bar), it brings a
+collapsed sidebar back and the sidebar leaves no trace: the main pane takes
+its width, and collapsing keeps focus on the toggle (with focus inside the
+sidebar, focus moves to it). Otherwise, as in a shell without a top bar or
+with its toggle only in the sidebar, a collapsed sidebar leaves a 44px rail
+whose button expands it and focuses its first control (collapsing with focus
+inside the sidebar moves focus to that button). `sidebarRail` content keeps
+the rail in either case and goes below the button.
 
 By default, Drawer is 540px (`wide`: 760px), narrowing at ≤1280px (460/640)
 and ≤1100px (420/540). While a drawer is open the shell keeps the main pane readable:
@@ -677,8 +685,8 @@ leaves the layout and a bar atop the main pane holds Menu and `narrowBar`
 </AppShell>
 ```
 
-- Menu opens the sidebar over the page: the page (main pane, top bar and
-  drawer) is inert under a scrim, focus moves to the sidebar's first control
+- Menu opens the sidebar over the page: the page (main pane and drawer)
+  is inert under a scrim, focus moves to the sidebar's first control
   and Tab stays inside (overlays opened from the sidebar included). The skip
   link is left out meanwhile.
 - Escape (after any overlay opened from the sidebar), the scrim, a plain
@@ -713,16 +721,97 @@ leaves the layout and a bar atop the main pane holds Menu and `narrowBar`
   stops with reduced motion.
 - Widening past the query shows the sidebar in place again; narrowing starts
   closed. Sidebar rows and foot buttons are touch-sized while narrow.
+- An open `drawer` covers the viewport, its content inside the safe-area
+  insets, instead of taking a column: the page (main pane and narrow bar) is
+  inert and the skip link is left out meanwhile. Focus moves in and returns
+  as on desktop, and Escape or its × closes it. It stays beneath dialogs,
+  popovers and an open narrow sidebar (which makes it inert).
+  `drawerResizable` has no separator while narrow; the saved width applies
+  again when wider.
 - At 760px and below and on coarse pointers, the bar (and the sheet's bar) is
   54px tall instead of 48px, and icon buttons in it show 20px icons, including
   those in `narrowBar`. The sidebar foot's buttons use 15px text and 16px
   icons there (20px in icon buttons).
 
+**With a top bar.** A shell whose top bar carries the navigation (tabs, a
+space switch) uses the same layout: while `narrow` matches, the top bar is
+not rendered and the narrow bar is the only bar. Its navigation moves into
+`narrowNav`, which the menu shows first, then the page's sidebar (filters),
+in one scroll container:
+
+```tsx
+<AppShell
+  topBar={topBar}
+  sidebar={filters} // omit on pages without filters
+  narrow="(max-width: 900px)"
+  narrowMenu="sheet"
+  narrowBar={
+    <>
+      <Brand name="Example App" icon="activity" href="/" />
+      <b className="wb-truncate">{viewTitle}</b>
+      <Spacer />
+      <TopSearch onClick={openPalette} />
+      {accountMenu}
+    </>
+  }
+  narrowNav={
+    <>
+      <SidebarTop>
+        <SegLinks label="Space" full items={spaces} />
+      </SidebarTop>
+      <SidebarNav label="Main">
+        <SidebarItem
+          href="/overview"
+          icon="chart"
+          label="Overview"
+          current={view === "overview"}
+        />
+        <SidebarItem
+          href="/activity"
+          icon="list"
+          label="Activity"
+          current={view === "activity"}
+        />
+      </SidebarNav>
+      <SidebarFoot>
+        <TopStatus tone="success" label="Live" />
+        <Spacer />
+        <ThemeMenu mode={mode} onChange={setMode} />
+      </SidebarFoot>
+    </>
+  }
+  keepMenuOpenForLink={(link) => !!link.closest(".wb-seg")}
+>
+  <Main>…</Main>
+</AppShell>
+```
+
+- With `narrowNav`, the narrow layout also applies to pages without a
+  sidebar; their menu holds only the navigation. A `SidebarFoot` in it
+  stays at the bottom of the menu when the page has no sidebar. Outside the
+  narrow layout `narrowNav` isn't rendered.
+- Links in `narrowNav` close the menu like the sidebar's, and
+  `keepMenuOpenForLink` and `keepMenuOpenAt` apply to them: above, the space
+  switch keeps the menu open to show the other space's sections, as long as
+  the same AppShell stays mounted through the navigation.
+- In the narrow bar, `Brand` shows only its mark (the name stays the link's
+  accessible name; a brand with `icon={null}` keeps its name) and
+  `TopSearch` only its icon, so Menu, the brand, a short title, search and
+  an account menu fit at 360px.
+- `#/` in the gallery composes this layout below 900px; `?crowded=1` adds a
+  space switch.
+
 Independently of the shell, at 760px and below and on coarse pointers
-(`touch.css`), buttons, text fields, selects and copy buttons are at least
-44px tall (icon buttons 44px wide too), tabs, segments, checkbox rows and
-switch labels 40px, and text fields use 16px text so mobile browsers don't
-zoom into them. `useMediaQuery(query)` follows a media query from React.
+(`touch.css`), buttons, text fields (`FilterInput` and `Combobox` included),
+selects, copy buttons and `TopSearch` are at least 44px tall (icon buttons
+and an icon-only `TopSearch` 44px wide too); tabs, top-bar `NavTab`s,
+segments, checkbox rows, switch labels and sidebar rows and checks 40px; a
+`Combobox` toggle keeps its look with a 40px target around it; and text
+fields use 16px text so mobile browsers don't zoom into them. Without hover
+(`(hover: none)`, touch screens), row actions stay visible, and
+keyboard-only hints are hidden: the keys in `ListFooter`, the `/` in a
+`FilterInput` and the palette's key legend.
+`useMediaQuery(query)` follows a media query from React.
 
 ## Tokens
 
@@ -824,12 +913,15 @@ State is expressed with ARIA attributes where one exists (`aria-current`,
 `is-stale`, `is-tint`, `is-pending`, `is-selected`, `is-clickable`, `is-dim`,
 `is-resizing`, `is-good`/`is-bad`). Variants are `--modifiers`.
 
-- **Frame:** `wb-skip-link`, `wb-app` (`--no-topbar`, `--narrow`, `--menu-sheet`,
-  `is-resizing`, `is-menu-open`; sets `--wb-side-w`, `--wb-drawer-max`), `wb-app-topbar`
-  (`display: contents`), `wb-app-main`, `wb-app-drawer` (the three `[inert]` while
-  the narrow sidebar is open), `wb-sidebar-pane`
+- **Frame:** `wb-skip-link`, `wb-app` (`--no-topbar`, also while narrow; `--narrow`,
+  `--menu-sheet`, `is-resizing`, `is-menu-open`; sets `--wb-side-w`,
+  `--wb-drawer-max`), `wb-app-topbar` (`display: contents`; not rendered while
+  narrow), `wb-app-main`, `wb-app-drawer` (both `[inert]` while the narrow
+  sidebar is open), `wb-sidebar-pane`
   (`[hidden]` when collapsed, or narrow and closed), `wb-sidebar-resize`,
-  `wb-sidebar-rail`, `wb-narrow-bar`, `wb-narrow-scrim`, `wb-menu-sheet-bar`.
+  `wb-sidebar-rail`, `wb-narrow-bar`, `wb-narrow-scrim`, `wb-menu-sheet-bar`,
+  `wb-narrow-menu` (with `narrowNav`: the menu's scroll container) holding
+  `wb-narrow-nav` (a `wb-sidebar` with `narrowNav`) and the sidebar.
 - **Top bar:** `wb-topbar` (compaction attributes `data-wb-brand`,
   `data-wb-search`, `data-wb-status`, `data-wb-nav-icons`, set by TopBar),
   `wb-brand`, `wb-brand-mark` (absent with `icon={null}`), `wb-brand-name`, `wb-nav` (`data-wb-more`),
@@ -872,7 +964,7 @@ State is expressed with ARIA attributes where one exists (`aria-current`,
   priorities `wb-cell-p2` / `-p3` / `-p4` (`wb-cell-optional` = p3); rows
   `is-cursor`, `is-active` / `is-selected` / `aria-current`, `is-clickable`,
   `is-dim`, `is-new`; `wb-row-actions` inside cells reveal on row
-  hover/focus. `wb-list-pager` (+ `-count`, `-status`, `-error`),
+  hover/focus (always shown without hover). `wb-list-pager` (+ `-count`, `-status`, `-error`),
   `wb-page-pager` (+ `-count`, `-status`, `-actions`),
   `wb-spark` (+ `-bar` `is-last`/`is-zero`, `-line`, `-area`, `-dot`).
 - **Drawer:** `wb-drawer` (`--wide`), `wb-drawer-body`, `wb-drawer-head`,
@@ -984,9 +1076,9 @@ where it makes sense.
 
 ### Shell
 
-- `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
+- `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, narrowNav?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
   `SidebarToggle()`, `useAppShell()` (`{ hasSidebar, sidebarCollapsed, toggleSidebar, showSidebar, hideSidebar, sidebarId, mainId, narrow, menuOpen, openMenu, closeMenu }`), `SkipLink({ targetId?, children? })`.
-  `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed.
+  `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed, keeping the rail even beside a top-bar `SidebarToggle`.
   `narrow`: see [Narrow screens](#narrow-screens).
 - `TopBar({ children })`, `Brand({ name, icon? = "pulse", href? })`
   (`icon={null}`: the name alone, no mark),
@@ -998,17 +1090,26 @@ where it makes sense.
   button with only `onClick`; otherwise plain text),
   `ThemeMenu({ mode, onChange, label? })`.
 
-  **Crowded bars never clip silently.** TopBar measures its content (on
+  **Crowded bars compact.** TopBar measures its content (on
   resize, web-font loads, re-renders and content changes inside the bar) and, while anything is clipped, applies
   these steps in order: TopSearch's placeholder shrinks (down to 170px);
   the brand name is visually hidden (still the link's name; a brand
   without a mark keeps its name); TopSearch
   becomes its icon button; TopStatus shows `shortLabel` (or only its dot,
   the full label stays for screen readers and `detail` in the tooltip);
-  NavTab icons go. If tabs still don't fit, the last ones (never the current
-  tab) move into a "More" menu at the end of NavTabs, which shows a dot when a
-  moved tab has a count badge. This needs NavTab children directly in
-  NavTabs. Apps don't need their own brand/status hiding rules.
+  NavTab icons go. If tabs or the short label still don't fit, the last tabs
+  (never the current tab) move into a "More" menu at the end of NavTabs,
+  which shows a dot when a moved tab has a count badge. This needs NavTab
+  children directly in NavTabs. Apps don't need their own brand/status
+  hiding rules.
+
+  What the bar guarantees: once tabs are in More, the current tab and More
+  stay whole and tappable, and TopStatus's short label gives way to an
+  ellipsis and then to the dot alone, never painting over the next control.
+  The other controls (toggle, space switches, icon buttons, menus) keep
+  their size, so when even the compacted bar is wider than the window, the
+  end of the bar is cut off. That happens only at phone widths: give such
+  shells the [narrow layout](#narrow-screens), which replaces the top bar.
 
 - `Sidebar({ label, children })`, `SidebarTop`, `SidebarQuick({ note? })`,
   `SidebarNav({ label | title, children })` (a navigation group; see
@@ -1038,7 +1139,8 @@ where it makes sense.
   (`data-wb-split` on the row). Put the status `Seg` first where the
   toolbar has one (Seg + primary fit on one line at main 552px), otherwise
   the FilterInput.
-- `PageHeader({ title, back?: { href, label }, meta?, actions?, children? /* tabs */ })`.
+- `PageHeader({ title, back?: { href, label }, meta?, actions?, children? /* tabs */ })`;
+  `actions` wrap onto more lines when they don't fit beside the title.
 
 ```tsx
 <Toolbar>
@@ -1237,7 +1339,9 @@ renders them and owns the interaction:
   hides; the row ring follows the first and last visible columns. In short:
   p4 needs a roomy pane (no drawer, 1280+ or a collapsed sidebar), p3
   survives a 1024px window with the sidebar, p2 survives a default drawer.
-  Main widths with the default 268px sidebar (44px rail when collapsed;
+  Main widths with the default 268px sidebar (44px rail when collapsed, as
+  in a shell whose toggle is in the sidebar; beside a top-bar
+  `SidebarToggle` there is no rail and main is 44px wider;
   drawers 540/760, 460/640 at ≤1280, 420/540 at ≤1100, and the sidebar
   collapses automatically when a drawer would leave main under 480):
 
@@ -1424,7 +1528,8 @@ switch items and pass `resetKey={id}` (scrolls to top). Put `<Tabs>` as the
 first child for drawer tabs. `ref` exposes the `<aside>` for application-owned
 responsive focus behavior. Set `autoFocus={false}` when opening a desktop detail
 pane should leave focus in the list; the app can explicitly focus that ref for
-its compact layout.
+its compact layout. In AppShell's narrow layout the drawer covers the viewport
+instead (see [Narrow screens](#narrow-screens)).
 
 `actions` holds the primary buttons (the main action, such as Edit, and
 perhaps View audit); they always show. `secondaryActions` takes `Menu` entries
@@ -1873,7 +1978,9 @@ style, a muted green in quiet), failed `danger`, running `info`, waiting
   a sidebar), `SettingsSection({ title, description?, actions?, id? })`,
   `SettingsRow({ label, help?, group?, stack?, alignTop? })` — the label
   targets the control inside (Input, Select, Switch, Combobox pick up the id);
-  `group` labels a group (Seg, chips) instead.
+  `group` labels a group (Seg, chips) instead. In a section narrower than
+  560px (a container query, as on a phone) each row puts its label above its
+  control.
 - `Card({ title?, subtitle?, actions?, wide?, headAlign? = "start" | "center" })`
   (inside `.wb-cards` for a 2-column grid; `headAlign="center"` is the
   one-row header that centres actions such as a filter against the title
@@ -2071,7 +2178,7 @@ npm run format:check   # Prettier defaults
 node scripts/range-slider-check.mjs http://127.0.0.1:5190/ <dir> # native range keyboard and pointer checks
 node scripts/page-pager-check.mjs http://127.0.0.1:5190/ <dir> # bounded paging, keyboard, loading links and mobile wrapping
 node scripts/shots.mjs http://127.0.0.1:5190/ <dir>   # Playwright screenshots
-node scripts/layout-check.mjs          # Chromium checks: table widths, toolbar split
+node scripts/layout-check.mjs          # Chromium checks: table widths, toolbar split, crowded top bar, phone layout
 node scripts/interaction-check.mjs http://127.0.0.1:5190/ <dir> # drawer resize/persistence, palette steps and copy blocks, both themes
 node scripts/style-check.mjs http://127.0.0.1:5190/ # computed styles: quiet subtrees, Brand spacing, quiet hover contrast, editor size
 ```
@@ -2079,8 +2186,13 @@ node scripts/style-check.mjs http://127.0.0.1:5190/ # computed styles: quiet sub
 `scripts/layout-check.mjs` measures the gallery's hidden layout lab
 (`#/lab`: grow weights against long text, `grow: 0`, fixed widths, caps,
 and crowded toolbars at main 552/1012/1400px) and the toolbar
-split next to a drawer; run it (dev server up) after touching table or
-toolbar CSS. `scripts/interaction-check.mjs` exercises the gallery in light and
+split next to a drawer; then the crowded top bar on desktop (the current tab
+and More whole, also with the bar squeezed; no rail beside its toggle) and
+the top-bar sample on a touch screen at 360×740, 412×915 and 480×1040
+portrait and 740×360 and 915×412 landscape: bar controls inside the
+viewport, on top and apart, the menu's order and links, the drawer over the
+page and settings rows inside their cards. Run it (dev server up) after
+touching table, toolbar or shell CSS. `scripts/interaction-check.mjs` exercises the gallery in light and
 dark Chromium: pointer/keyboard drawer resizing, cancel/reset/persistence,
 viewport fitting at 1024px, the palette drill-down/back/navigation flow, and
 copy blocks against the real clipboard (copy and revert, one scrolling line,
@@ -2101,7 +2213,8 @@ the `#`), and the sample app reads `#/?item=ev-4819` (drawer), `?modal=new`,
 `?palette=1`, `?density=compact`, `?loading=1`, `?refetch=1`,
 `#/rules?rule=r-regex-aws` (wide drawer) and `&draft=1` (draft bar).
 `?crowded=1` (before the `#`) gives the sample app a crowded top bar (space
-switch, five tabs, long status); resize the window to watch it compact.
+switch, five tabs, long status); resize the window to watch it compact, and
+below 900px give way to the narrow bar and its menu.
 `?menu=sheet` (before the `#`) opens the `#/pipelines` sample's narrow menu
 as a full-screen sheet.
 
