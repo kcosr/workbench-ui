@@ -1137,7 +1137,8 @@ where it makes sense.
   (`data-wb-split` on the row). Put the status `Seg` first where the
   toolbar has one (Seg + primary fit on one line at main 552px), otherwise
   the FilterInput.
-- `PageHeader({ title, back?: { href, label }, meta?, actions?, children? /* tabs */ })`.
+- `PageHeader({ title, back?: { href, label }, meta?, actions?, children? /* tabs */ })`;
+  `actions` wrap onto more lines when they don't fit beside the title.
 
 ```tsx
 <Toolbar>
