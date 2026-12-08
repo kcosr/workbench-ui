@@ -984,8 +984,9 @@ where it makes sense.
 
 ### Shell
 
-- `AppShell({ topBar?, sidebar?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
+- `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
   `SidebarToggle()`, `useAppShell()` (`{ hasSidebar, sidebarCollapsed, toggleSidebar, showSidebar, hideSidebar, sidebarId, mainId, narrow, menuOpen, openMenu, closeMenu }`), `SkipLink({ targetId?, children? })`.
+  `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed.
   `narrow`: see [Narrow screens](#narrow-screens).
 - `TopBar({ children })`, `Brand({ name, icon? = "pulse", href? })`
   (`icon={null}`: the name alone, no mark),
@@ -1541,8 +1542,8 @@ state, so disable it while its action runs.
   active in the label yourself: ``label={`Visibility: ${current}`}``.
 - `Icon({ name, title?, size? })` — 16px stroke icons; `iconNames` lists them
   (pull request and issue states, merge, commit, fork, branch, tag, ticket, star, sparkles, pin,
-  diff, comment, gear, user(s), shield(-check), key, lock/unlock, search,
-  x, check, chevrons, plus/minus, trash, pencil, copy, external, refresh,
+  diff, comment, gear, user(s), shield(-check), flag, key, lock/unlock, search,
+  x, check, chevrons, plus/minus, trash, pencil, compose, copy, external, refresh,
   pause, play, filter, sun, moon, monitor, log-out, list, menu, calendar, clock,
   alert(-circle), info, help, eye(-off), more, grip, arrows, database, server,
   activity, trending-up, file(-text), code, braces, sidebar, command, home,
@@ -1671,13 +1672,17 @@ state, so disable it while its action runs.
 
 - `Popover({ open, onClose, anchorRef, positionRef?, matchWidth?, placement?, label?, padded?, initialFocus? })`
   — fixed position, clamped to the viewport, closes on outside click, Esc and
-  focus leaving; returns focus to the anchor. `initialFocus` is `"first"`
-  (default), `"container"`, `"none"`, a ref, or `(popover) => element`; it
-  is applied once the popover is positioned. Tab past the last control
+  focus leaving. It returns focus from the popover to the anchor on close.
+  `initialFocus` is `"first"` (default), `"container"`, `"none"`, a ref, or
+  `(popover) => element`. It is applied once the popover is positioned.
+  With `"none"`, closing a popover leaves focus on the document body if it
+  is already there. Tab past the last control
   closes it and continues after the anchor; Shift+Tab from the first returns
   to the anchor. Set `positionRef` to a containing element to position against
   it while keeping focus and dismissal tied to the trigger. `matchWidth`
   sizes the panel to that element and follows its size changes.
+  `placement="right-start"` aligns its top edge with the anchor and can move it
+  to the left when there is more room.
 - `Menu({ label, items, trigger, placement? })` — `trigger(props)` renders
   the button (spread `props`); items `{ id, label, icon?, hint?, onSelect?, href?, external?, danger?, disabled?, checked? }`,
   `{ type: "separator" }`, `{ type: "heading", label, sub? }`. Arrow keys,
@@ -2003,10 +2008,10 @@ beneath it: that layer keeps focus and Escape until it closes, then the
 drawer moves focus in as if it had just opened. A component that consumes Escape itself (FilterInput
 clearing text, an open combobox, a focused toast) stops propagation; IME composition keys are
 left alone. Modals and the palette trap focus and restore it to the element
-focused when they opened; the drawer and popovers move focus in and return
-it. Overlays portaled from inside another overlay (a combobox listbox in a
-popover, a popover in a modal) count as inside it for outside clicks, focus
-leaving and the focus trap. Focus
+focused when they opened. The drawer and popovers move focus in by default
+and return focus to their triggers. Overlays portaled from inside another
+overlay (a combobox listbox in a popover, a popover in a modal) count as inside
+it for outside clicks, focus leaving and the focus trap. Focus
 rings are 2px accent outlines on `:focus-visible`; text fields use an
 accent border plus 3px halo.
 
