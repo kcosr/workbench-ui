@@ -305,6 +305,7 @@ export function AppShell({
 }: AppShellProps) {
   const frame = useRef<HTMLDivElement | null>(null);
   const drawerSlot = useRef<HTMLDivElement | null>(null);
+  const mainPane = useRef<HTMLDivElement | null>(null);
   const pane = useRef<HTMLDivElement | null>(null);
   const rail = useRef<HTMLDivElement | null>(null);
   // Where focus should go once the sidebar is shown again.
@@ -346,6 +347,22 @@ export function AppShell({
   const sheet = narrow && narrowMenu === "sheet";
   // In the narrow layout an open drawer covers the page, which is inert.
   const drawerOverlay = narrow && hasDrawer;
+  // A drawer already open when the layout turns narrow (a rotation) now
+  // covers the inert page: move focus from the page into it. Focus in a
+  // dialog above stays where it is.
+  useLayoutEffect(() => {
+    if (!drawerOverlay) return;
+    const active = document.activeElement;
+    if (
+      !active ||
+      active === document.body ||
+      mainPane.current?.contains(active)
+    ) {
+      (drawerSlot.current?.firstElementChild as HTMLElement | null)?.focus({
+        preventScroll: true,
+      });
+    }
+  }, [drawerOverlay]);
   const [menuWanted, setMenuWanted] = useState(false);
   const menuOpen = narrow && menuWanted;
   const keptMenuLocation = useRef<string | null>(null);
@@ -801,7 +818,11 @@ export function AppShell({
               {sidebarResize.separator}
             </div>
           ) : null}
-          <div className="wb-app-main" inert={menuOpen || drawerOverlay}>
+          <div
+            className="wb-app-main"
+            ref={mainPane}
+            inert={menuOpen || drawerOverlay}
+          >
             {narrow ? (
               <header className="wb-narrow-bar">
                 <IconButton

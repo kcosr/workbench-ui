@@ -738,6 +738,21 @@ describe("AppShell drawer in the narrow layout", () => {
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeTruthy();
   });
 
+  it("takes focus from the page into an open drawer when the layout turns narrow", async () => {
+    const setNarrow = stubMedia(false);
+    const user = userEvent.setup();
+    render(<DrawerShell />);
+    const opener = screen.getByRole("button", { name: "Open item" });
+    await user.click(opener);
+    // Beside the page, focus can go back to it.
+    opener.focus();
+    expect(opener).toHaveFocus();
+    setNarrow(true);
+    expect(
+      screen.getByRole("complementary", { name: "Item one" }),
+    ).toHaveFocus();
+  });
+
   it("stays a column beside the page outside the narrow layout", async () => {
     stubMedia(false);
     const user = userEvent.setup();
