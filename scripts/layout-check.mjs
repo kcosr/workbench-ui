@@ -545,6 +545,15 @@ try {
       await page.evaluate(() => document.fonts.ready);
     };
     await open("#/");
+    const rowActions = await page.evaluate(() =>
+      [...document.querySelectorAll(".wb-row-actions")].map(
+        (el) => getComputedStyle(el).opacity,
+      ),
+    );
+    check(
+      rowActions.length > 0 && rowActions.every((o) => o === "1"),
+      `${size}: row actions visible without hover (${rowActions.length})`,
+    );
     const barSelector = narrow ? ".wb-narrow-bar" : ".wb-topbar";
     const bars = await page.evaluate(() => ({
       top: document.querySelectorAll(".wb-topbar").length,

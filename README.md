@@ -808,8 +808,9 @@ and an icon-only `TopSearch` 44px wide too); tabs, top-bar `NavTab`s,
 segments, checkbox rows, switch labels and sidebar rows and checks 40px; a
 `Combobox` toggle keeps its look with a 40px target around it; and text
 fields use 16px text so mobile browsers don't zoom into them. Without hover
-(`(hover: none)`, touch screens), keyboard-only hints are hidden: the keys
-in `ListFooter`, the `/` in a `FilterInput` and the palette's key legend.
+(`(hover: none)`, touch screens), row actions stay visible, and
+keyboard-only hints are hidden: the keys in `ListFooter`, the `/` in a
+`FilterInput` and the palette's key legend.
 `useMediaQuery(query)` follows a media query from React.
 
 ## Tokens
@@ -963,7 +964,7 @@ State is expressed with ARIA attributes where one exists (`aria-current`,
   priorities `wb-cell-p2` / `-p3` / `-p4` (`wb-cell-optional` = p3); rows
   `is-cursor`, `is-active` / `is-selected` / `aria-current`, `is-clickable`,
   `is-dim`, `is-new`; `wb-row-actions` inside cells reveal on row
-  hover/focus. `wb-list-pager` (+ `-count`, `-status`, `-error`),
+  hover/focus (always shown without hover). `wb-list-pager` (+ `-count`, `-status`, `-error`),
   `wb-page-pager` (+ `-count`, `-status`, `-actions`),
   `wb-spark` (+ `-bar` `is-last`/`is-zero`, `-line`, `-area`, `-dot`).
 - **Drawer:** `wb-drawer` (`--wide`), `wb-drawer-body`, `wb-drawer-head`,
