@@ -83,7 +83,10 @@ export interface AppShellProps {
   sidebarMin?: number | undefined;
   sidebarMax?: number | undefined;
   sidebarDefault?: number | undefined;
-  /** <Drawer> when an item is open, else null. Pushes the layout (third column). */
+  /**
+   * <Drawer> when an item is open, else null. Pushes the layout (third
+   * column); in the narrow layout it covers the viewport over the inert page.
+   */
   drawer?: ReactNode;
   /** Enable a pointer/keyboard separator on the drawer's left edge. */
   drawerResizable?: boolean | undefined;
@@ -341,6 +344,8 @@ export function AppShell({
   const hasTopBar =
     !narrow && topBar !== undefined && topBar !== null && topBar !== false;
   const sheet = narrow && narrowMenu === "sheet";
+  // In the narrow layout an open drawer covers the page, which is inert.
+  const drawerOverlay = narrow && hasDrawer;
   const [menuWanted, setMenuWanted] = useState(false);
   const menuOpen = narrow && menuWanted;
   const keptMenuLocation = useRef<string | null>(null);
@@ -474,7 +479,7 @@ export function AppShell({
     },
     frame,
     {
-      enabled: hasDrawer && drawerResizable,
+      enabled: hasDrawer && drawerResizable && !narrow,
       preferred: drawerPreferred,
       width: drawerWidth,
       limit: drawerLimit,
@@ -723,16 +728,12 @@ export function AppShell({
           )}
           style={style as CSSProperties}
         >
-          {/* While the narrow sidebar is open the page is inert: the skip link would lead nowhere. */}
-          {skipLink === false || menuOpen ? null : (
+          {/* While the narrow sidebar is open, or a narrow drawer covers the page, the page is inert: the skip link would lead nowhere. */}
+          {skipLink === false || menuOpen || drawerOverlay ? null : (
             <SkipLink targetId={mainId}>{skipLink}</SkipLink>
           )}
-          {/* Its own box: the top bar is inert with the page while the narrow sidebar is open. */}
-          {hasTopBar ? (
-            <div className="wb-app-topbar" inert={menuOpen}>
-              {topBar}
-            </div>
-          ) : null}
+          {/* Not rendered while narrow: the narrow bar replaces it. */}
+          {hasTopBar ? <div className="wb-app-topbar">{topBar}</div> : null}
           {menuOpen && !sheet ? (
             <div
               className="wb-scrim wb-narrow-scrim"
@@ -800,7 +801,7 @@ export function AppShell({
               {sidebarResize.separator}
             </div>
           ) : null}
-          <div className="wb-app-main" inert={menuOpen}>
+          <div className="wb-app-main" inert={menuOpen || drawerOverlay}>
             {narrow ? (
               <header className="wb-narrow-bar">
                 <IconButton

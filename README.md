@@ -721,6 +721,13 @@ leaves the layout and a bar atop the main pane holds Menu and `narrowBar`
   stops with reduced motion.
 - Widening past the query shows the sidebar in place again; narrowing starts
   closed. Sidebar rows and foot buttons are touch-sized while narrow.
+- An open `drawer` covers the viewport, its content inside the safe-area
+  insets, instead of taking a column: the page (main pane and narrow bar) is
+  inert and the skip link is left out meanwhile. Focus moves in and returns
+  as on desktop, and Escape or its × closes it. It stays beneath dialogs,
+  popovers and an open narrow sidebar (which makes it inert).
+  `drawerResizable` has no separator while narrow; the saved width applies
+  again when wider.
 - At 760px and below and on coarse pointers, the bar (and the sheet's bar) is
   54px tall instead of 48px, and icon buttons in it show 20px icons, including
   those in `narrowBar`. The sidebar foot's buttons use 15px text and 16px
@@ -1513,7 +1520,8 @@ switch items and pass `resetKey={id}` (scrolls to top). Put `<Tabs>` as the
 first child for drawer tabs. `ref` exposes the `<aside>` for application-owned
 responsive focus behavior. Set `autoFocus={false}` when opening a desktop detail
 pane should leave focus in the list; the app can explicitly focus that ref for
-its compact layout.
+its compact layout. In AppShell's narrow layout the drawer covers the viewport
+instead (see [Narrow screens](#narrow-screens)).
 
 `actions` holds the primary buttons (the main action, such as Edit, and
 perhaps View audit); they always show. `secondaryActions` takes `Menu` entries

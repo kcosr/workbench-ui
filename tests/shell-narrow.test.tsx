@@ -1,11 +1,13 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AppShell,
   Brand,
+  Drawer,
   Main,
   Popover,
   Sidebar,
@@ -17,6 +19,7 @@ import {
   useAppShell,
   useMediaQuery,
 } from "../src";
+import type { AppShellState } from "../src";
 
 const QUERY = "(max-width: 900px)";
 
@@ -97,12 +100,14 @@ function Shell({
   keepRules = false,
   sheet = false,
   drawer = false,
+  children,
 }: {
   topBar?: boolean;
   keepSections?: boolean;
   keepRules?: boolean;
   sheet?: boolean;
   drawer?: boolean;
+  children?: ReactNode;
 }) {
   const hash = useHash();
   return (
@@ -146,6 +151,7 @@ function Shell({
       <Main>
         page
         <OpenFromBar />
+        {children}
       </Main>
     </AppShell>
   );
@@ -477,22 +483,29 @@ describe("AppShell narrow menu sheet", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("makes the drawer inert with the page while open, drawer or sheet; the top bar is gone", async () => {
+  it("makes an open drawer inert under the menu, drawer or sheet", async () => {
     for (const sheet of [false, true]) {
       stubMedia(true);
-      const user = userEvent.setup();
+      let shell: AppShellState | null = null;
+      function Probe() {
+        shell = useAppShell();
+        return null;
+      }
       const { container, unmount } = render(
-        <Shell sheet={sheet} topBar drawer />,
+        <Shell sheet={sheet} drawer>
+          <Probe />
+        </Shell>,
       );
-      const regions = [".wb-app-main", ".wb-app-drawer"].map(
-        (selector) => container.querySelector(selector)!,
-      );
-      expect(container.querySelector(".wb-app-topbar")).toBeNull();
-      for (const region of regions) expect(region).not.toHaveAttribute("inert");
-      await user.click(menu());
-      for (const region of regions) expect(region).toHaveAttribute("inert");
-      await user.keyboard("{Escape}");
-      for (const region of regions) expect(region).not.toHaveAttribute("inert");
+      const drawerSlot = container.querySelector(".wb-app-drawer")!;
+      expect(drawerSlot).not.toHaveAttribute("inert");
+      // The drawer covers the page; a page's own control can open the menu over it.
+      expect(container.querySelector(".wb-app-main")).toHaveAttribute("inert");
+      act(() => shell!.openMenu());
+      expect(nav()).toBeVisible();
+      expect(drawerSlot).toHaveAttribute("inert");
+      act(() => shell!.closeMenu());
+      expect(nav()).toBeNull();
+      expect(drawerSlot).not.toHaveAttribute("inert");
       unmount();
     }
   });
@@ -655,6 +668,90 @@ describe("AppShell narrow layout for a top-bar shell", () => {
     expect(sections()).toBeVisible();
     await user.click(screen.getByRole("link", { name: "Home" }));
     expect(sections()).toBeNull();
+  });
+});
+
+describe("AppShell drawer in the narrow layout", () => {
+  function DrawerShell() {
+    const [open, setOpen] = useState(false);
+    return (
+      <AppShell
+        narrow={QUERY}
+        narrowBar={<span>Bar title</span>}
+        sidebar={<Sidebar label="Filters">filters</Sidebar>}
+        drawer={
+          open ? (
+            <Drawer title="Item one" onClose={() => setOpen(false)}>
+              <button type="button">Inside</button>
+            </Drawer>
+          ) : null
+        }
+        drawerResizable
+      >
+        <Main>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open item
+          </button>
+        </Main>
+      </AppShell>
+    );
+  }
+  const nextFrame = () =>
+    act(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+
+  it("covers the inert page; focus moves in, and back to its opener on Escape or Close", async () => {
+    stubMedia(true);
+    const user = userEvent.setup();
+    const { container } = render(<DrawerShell />);
+    const main = container.querySelector(".wb-app-main")!;
+    const opener = screen.getByRole("button", { name: "Open item" });
+    expect(main).not.toHaveAttribute("inert");
+
+    await user.click(opener);
+    const drawer = screen.getByRole("complementary", { name: "Item one" });
+    expect(main).toHaveAttribute("inert");
+    expect(container.querySelector(".wb-app-drawer")).not.toHaveAttribute(
+      "inert",
+    );
+    expect(drawer).toHaveFocus();
+    // The page behind it, its skip link and the width separator are out of reach.
+    expect(screen.queryByRole("link", { name: "Skip to content" })).toBeNull();
+    expect(
+      screen.getByRole("separator", { name: "Details panel width" }),
+    ).toHaveAttribute("aria-disabled", "true");
+
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("complementary", { name: "Item one" }),
+    ).toBeNull();
+    expect(main).not.toHaveAttribute("inert");
+    await nextFrame();
+    expect(opener).toHaveFocus();
+
+    await user.click(opener);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(
+      screen.queryByRole("complementary", { name: "Item one" }),
+    ).toBeNull();
+    await nextFrame();
+    expect(opener).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Skip to content" })).toBeTruthy();
+  });
+
+  it("stays a column beside the page outside the narrow layout", async () => {
+    stubMedia(false);
+    const user = userEvent.setup();
+    const { container } = render(<DrawerShell />);
+    await user.click(screen.getByRole("button", { name: "Open item" }));
+    expect(container.querySelector(".wb-app")).not.toHaveClass(
+      "wb-app--narrow",
+    );
+    expect(container.querySelector(".wb-app-main")).not.toHaveAttribute(
+      "inert",
+    );
+    expect(
+      screen.getByRole("separator", { name: "Details panel width" }),
+    ).not.toHaveAttribute("aria-disabled");
   });
 });
 

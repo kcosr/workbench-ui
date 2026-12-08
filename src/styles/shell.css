@@ -11,8 +11,7 @@
     background: var(--wb-page);
     color: var(--wb-fg);
   }
-  /* AppShell's box around the top bar (inert with the page while the narrow
-     sidebar is open) lays nothing out itself. */
+  /* AppShell's box around the top bar lays nothing out itself. */
   .wb-app-topbar {
     display: contents;
   }
@@ -104,6 +103,22 @@
   }
   .wb-app--narrow .wb-sidebar-resize {
     display: none;
+  }
+  /* An open drawer covers the viewport over the inert page, below the open
+     narrow sidebar and every overlay, its content inside the safe area. */
+  .wb-app--narrow > .wb-app-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--wb-z-overlay) - 3);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    background: var(--wb-surface);
+  }
+  .wb-app--narrow > .wb-app-drawer > .wb-drawer {
+    width: auto;
+    max-width: none;
+    border-left: 0;
+    box-shadow: none;
   }
   /* narrowNav: the app's navigation, then the page's sidebar, in one scroll
      container (outside the narrow layout it holds only the sidebar). The
