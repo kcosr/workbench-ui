@@ -11,9 +11,10 @@ toasts.
 - **React 19** components with no runtime dependencies besides React. Router
   agnostic: works with react-router and with plain hash links.
 - **Desktop first.** Designed for 1280–2560px, usable (no overlap, no
-  clipping) at 1024px. On phones, AppShell's `narrow` layout opens the
-  sidebar over the page from a Menu bar, and controls grow to touch-sized
-  targets (see [Narrow screens](#narrow-screens)).
+  clipping) at 1024px. On phones, AppShell's `narrow` layout replaces the
+  top bar with a Menu bar that opens the navigation and sidebar over the
+  page, and controls grow to touch-sized targets (see
+  [Narrow screens](#narrow-screens)).
 - **CSP safe** for `style-src 'self'` / `script-src 'self'`: no `<style>`
   injection, no inline scripts, no `eval`, fonts are bundled files.
 - **Bundled fonts** from Fontsource 5.3.0: Inter Variable and JetBrains Mono
@@ -684,8 +685,8 @@ leaves the layout and a bar atop the main pane holds Menu and `narrowBar`
 </AppShell>
 ```
 
-- Menu opens the sidebar over the page: the page (main pane, top bar and
-  drawer) is inert under a scrim, focus moves to the sidebar's first control
+- Menu opens the sidebar over the page: the page (main pane and drawer)
+  is inert under a scrim, focus moves to the sidebar's first control
   and Tab stays inside (overlays opened from the sidebar included). The skip
   link is left out meanwhile.
 - Escape (after any overlay opened from the sidebar), the scrim, a plain
@@ -724,6 +725,73 @@ leaves the layout and a bar atop the main pane holds Menu and `narrowBar`
   54px tall instead of 48px, and icon buttons in it show 20px icons, including
   those in `narrowBar`. The sidebar foot's buttons use 15px text and 16px
   icons there (20px in icon buttons).
+
+**With a top bar.** A shell whose top bar carries the navigation (tabs, a
+space switch) uses the same layout: while `narrow` matches, the top bar is
+not rendered and the narrow bar is the only bar. Its navigation moves into
+`narrowNav`, which the menu shows first, then the page's sidebar (filters),
+in one scroll container:
+
+```tsx
+<AppShell
+  topBar={topBar}
+  sidebar={filters} // omit on pages without filters
+  narrow="(max-width: 900px)"
+  narrowMenu="sheet"
+  narrowBar={
+    <>
+      <Brand name="Example App" icon="activity" href="/" />
+      <b className="wb-truncate">{viewTitle}</b>
+      <Spacer />
+      <TopSearch onClick={openPalette} />
+      {accountMenu}
+    </>
+  }
+  narrowNav={
+    <>
+      <SidebarTop>
+        <SegLinks label="Space" full items={spaces} />
+      </SidebarTop>
+      <SidebarNav label="Main">
+        <SidebarItem
+          href="/overview"
+          icon="chart"
+          label="Overview"
+          current={view === "overview"}
+        />
+        <SidebarItem
+          href="/activity"
+          icon="list"
+          label="Activity"
+          current={view === "activity"}
+        />
+      </SidebarNav>
+      <SidebarFoot>
+        <TopStatus tone="success" label="Live" />
+        <Spacer />
+        <ThemeMenu mode={mode} onChange={setMode} />
+      </SidebarFoot>
+    </>
+  }
+  keepMenuOpenForLink={(link) => !!link.closest(".wb-seg")}
+>
+  <Main>…</Main>
+</AppShell>
+```
+
+- With `narrowNav`, the narrow layout also applies to pages without a
+  sidebar; their menu holds only the navigation. A `SidebarFoot` in it
+  stays at the bottom of the menu when the page has no sidebar. Outside the
+  narrow layout `narrowNav` isn't rendered.
+- Links in `narrowNav` close the menu like the sidebar's, and
+  `keepMenuOpenForLink` and `keepMenuOpenAt` apply to them (above, the space
+  switch keeps the menu open to show the other space's sections).
+- In the narrow bar, `Brand` shows only its mark (the name stays the link's
+  accessible name; a brand with `icon={null}` keeps its name) and
+  `TopSearch` only its icon, so Menu, the brand, a short title, search and
+  an account menu fit at 360px.
+- `#/` in the gallery composes this layout below 900px; `?crowded=1` adds a
+  space switch.
 
 Independently of the shell, at 760px and below and on coarse pointers
 (`touch.css`), buttons, text fields, selects and copy buttons are at least
@@ -831,12 +899,15 @@ State is expressed with ARIA attributes where one exists (`aria-current`,
 `is-stale`, `is-tint`, `is-pending`, `is-selected`, `is-clickable`, `is-dim`,
 `is-resizing`, `is-good`/`is-bad`). Variants are `--modifiers`.
 
-- **Frame:** `wb-skip-link`, `wb-app` (`--no-topbar`, `--narrow`, `--menu-sheet`,
-  `is-resizing`, `is-menu-open`; sets `--wb-side-w`, `--wb-drawer-max`), `wb-app-topbar`
-  (`display: contents`), `wb-app-main`, `wb-app-drawer` (the three `[inert]` while
-  the narrow sidebar is open), `wb-sidebar-pane`
+- **Frame:** `wb-skip-link`, `wb-app` (`--no-topbar`, also while narrow; `--narrow`,
+  `--menu-sheet`, `is-resizing`, `is-menu-open`; sets `--wb-side-w`,
+  `--wb-drawer-max`), `wb-app-topbar` (`display: contents`; not rendered while
+  narrow), `wb-app-main`, `wb-app-drawer` (both `[inert]` while the narrow
+  sidebar is open), `wb-sidebar-pane`
   (`[hidden]` when collapsed, or narrow and closed), `wb-sidebar-resize`,
-  `wb-sidebar-rail`, `wb-narrow-bar`, `wb-narrow-scrim`, `wb-menu-sheet-bar`.
+  `wb-sidebar-rail`, `wb-narrow-bar`, `wb-narrow-scrim`, `wb-menu-sheet-bar`,
+  `wb-narrow-menu` (with `narrowNav`: the menu's scroll container) holding
+  `wb-narrow-nav` (a `wb-sidebar` with `narrowNav`) and the sidebar.
 - **Top bar:** `wb-topbar` (compaction attributes `data-wb-brand`,
   `data-wb-search`, `data-wb-status`, `data-wb-nav-icons`, set by TopBar),
   `wb-brand`, `wb-brand-mark` (absent with `icon={null}`), `wb-brand-name`, `wb-nav` (`data-wb-more`),
@@ -991,7 +1062,7 @@ where it makes sense.
 
 ### Shell
 
-- `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
+- `AppShell({ topBar?, sidebar?, sidebarRail?, narrow?, narrowMenu? = "drawer" | "sheet", narrowBar?, narrowNav?, keepMenuOpenForLink?, keepMenuOpenAt?, sidebarStorageKey?, sidebarMin? = 220, sidebarMax? = 480, sidebarDefault? = 268, drawer?, drawerResizable? = false, drawerStorageKey?, drawerMin? = 380, drawerMax? = 900, drawerDefault? = 540, mainId? = "wb-main", skipLink? = "Skip to content" | false, children })`,
   `SidebarToggle()`, `useAppShell()` (`{ hasSidebar, sidebarCollapsed, toggleSidebar, showSidebar, hideSidebar, sidebarId, mainId, narrow, menuOpen, openMenu, closeMenu }`), `SkipLink({ targetId?, children? })`.
   `sidebarRail` places controls below the expand button when the desktop sidebar is collapsed, keeping the rail even beside a top-bar `SidebarToggle`.
   `narrow`: see [Narrow screens](#narrow-screens).

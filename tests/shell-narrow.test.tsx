@@ -477,19 +477,17 @@ describe("AppShell narrow menu sheet", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("makes the top bar and the drawer inert with the page while open, drawer or sheet", async () => {
+  it("makes the drawer inert with the page while open, drawer or sheet; the top bar is gone", async () => {
     for (const sheet of [false, true]) {
       stubMedia(true);
       const user = userEvent.setup();
       const { container, unmount } = render(
         <Shell sheet={sheet} topBar drawer />,
       );
-      const regions = [".wb-app-topbar", ".wb-app-main", ".wb-app-drawer"].map(
+      const regions = [".wb-app-main", ".wb-app-drawer"].map(
         (selector) => container.querySelector(selector)!,
       );
-      expect(
-        container.querySelector(".wb-app-topbar > .wb-topbar"),
-      ).not.toBeNull();
+      expect(container.querySelector(".wb-app-topbar")).toBeNull();
       for (const region of regions) expect(region).not.toHaveAttribute("inert");
       await user.click(menu());
       for (const region of regions) expect(region).toHaveAttribute("inert");
@@ -509,6 +507,154 @@ describe("AppShell narrow menu sheet", () => {
     await user.click(menu());
     expect(nav()).toBeVisible();
     expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull();
+  });
+});
+
+describe("AppShell narrow layout for a top-bar shell", () => {
+  /** A top-bar shell: its tabs move into narrowNav; the page may have filters. */
+  function TopBarShell({
+    filters = true,
+    keepSpaces = false,
+  }: {
+    filters?: boolean;
+    keepSpaces?: boolean;
+  }) {
+    return (
+      <AppShell
+        narrow={QUERY}
+        narrowMenu="sheet"
+        topBar={
+          <TopBar>
+            <SidebarToggle />
+            <Brand name="Sample" href="#/home" />
+            <span>Top bar</span>
+          </TopBar>
+        }
+        narrowBar={<Brand name="Sample" href="#/home" />}
+        narrowNav={
+          <>
+            <nav aria-label="Space" className="space-switch">
+              <a href="#/other-space">Other space</a>
+            </nav>
+            <SidebarNav label="Sections">
+              <SidebarItem href="#/home" label="Home" current />
+              <SidebarItem href="#/rules" label="Rules" />
+            </SidebarNav>
+          </>
+        }
+        keepMenuOpenForLink={
+          keepSpaces ? (link) => !!link.closest(".space-switch") : undefined
+        }
+        sidebar={
+          filters ? (
+            <Sidebar label="Filters">
+              <button type="button">Only mine</button>
+            </Sidebar>
+          ) : undefined
+        }
+      >
+        <Main>page</Main>
+      </AppShell>
+    );
+  }
+  const sections = () => screen.queryByRole("navigation", { name: "Sections" });
+
+  it("replaces the top bar with the narrow bar while narrow, and brings it back when wide", () => {
+    const setNarrow = stubMedia(true);
+    const { container } = render(<TopBarShell />);
+    const app = container.querySelector(".wb-app")!;
+    expect(screen.queryByText("Top bar")).toBeNull();
+    expect(container.querySelector(".wb-app-topbar")).toBeNull();
+    expect(container.querySelector(".wb-topbar")).toBeNull();
+    expect(app).toHaveClass("wb-app--narrow", "wb-app--no-topbar");
+    expect(container.querySelectorAll("header")).toHaveLength(1);
+    expect(container.querySelector(".wb-narrow-bar")).toContainElement(
+      screen.getByRole("button", { name: "Menu" }),
+    );
+
+    setNarrow(false);
+    expect(screen.getByText("Top bar")).toBeVisible();
+    expect(app).not.toHaveClass("wb-app--no-topbar");
+    expect(container.querySelector(".wb-narrow-bar")).toBeNull();
+    expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeTruthy();
+    // Wide, the navigation stays in the top bar: the sidebar shows only filters.
+    expect(sections()).toBeNull();
+    expect(
+      screen.getByRole("complementary", { name: "Filters" }),
+    ).toBeVisible();
+  });
+
+  it("shows narrowNav first, then the page's sidebar, in one scroll container", async () => {
+    stubMedia(true);
+    const user = userEvent.setup();
+    const { container } = render(<TopBarShell />);
+    expect(sections()).toBeNull();
+    await user.click(menu());
+    const scroller = container.querySelector(
+      ".wb-sidebar-pane > .wb-narrow-menu",
+    );
+    expect(scroller).not.toBeNull();
+    const [nav, filters] = Array.from(scroller!.children);
+    expect(nav).toHaveClass("wb-sidebar");
+    expect(nav).toContainElement(sections());
+    expect(nav).toContainElement(
+      screen.getByRole("navigation", { name: "Space" }),
+    );
+    expect(filters).toBe(
+      screen.getByRole("complementary", { name: "Filters" }),
+    );
+    expect(scroller!.children).toHaveLength(2);
+    expect(
+      container.querySelector(".wb-menu-sheet-bar")!.nextElementSibling,
+    ).toBe(scroller);
+  });
+
+  it("applies to a page without a sidebar, whose menu holds only narrowNav", async () => {
+    const setNarrow = stubMedia(true);
+    const user = userEvent.setup();
+    const { container } = render(<TopBarShell filters={false} />);
+    expect(container.querySelector(".wb-app")).toHaveClass("wb-app--narrow");
+    await user.click(menu());
+    expect(sections()).toBeVisible();
+    expect(container.querySelector(".wb-narrow-menu")!.children).toHaveLength(
+      1,
+    );
+    expect(screen.getByRole("button", { name: "Close menu" })).toHaveFocus();
+    expect(container.querySelector(".wb-app-main")).toHaveAttribute("inert");
+    await user.keyboard("{Escape}");
+    expect(sections()).toBeNull();
+    expect(menu()).toHaveFocus();
+
+    // Wide, a page without a sidebar has neither a menu nor a sidebar pane.
+    setNarrow(false);
+    expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
+    expect(container.querySelector(".wb-sidebar-pane")).toBeNull();
+    expect(screen.queryByRole("button", { name: /sidebar/ })).toBeNull();
+  });
+
+  it("closes on a link in the navigation, and keeps a matching one open", async () => {
+    stubMedia(true);
+    const user = userEvent.setup();
+    const { unmount } = render(<TopBarShell />);
+    await user.click(menu());
+    await user.click(screen.getByRole("link", { name: "Rules" }));
+    expect(sections()).toBeNull();
+    expect(screen.getByRole("main")).toHaveFocus();
+    await user.click(menu());
+    await user.click(screen.getByRole("link", { name: "Other space" }));
+    expect(sections()).toBeNull();
+    unmount();
+
+    render(<TopBarShell keepSpaces />);
+    await user.click(menu());
+    await user.click(screen.getByRole("link", { name: "Other space" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/other-space"));
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(sections()).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "Home" }));
+    expect(sections()).toBeNull();
   });
 });
 

@@ -26,7 +26,8 @@ import { IconButton } from "./Button";
 export interface AppShellProps {
   /**
    * <TopBar>. Omit it when the sidebar carries the navigation (brand,
-   * SidebarNav, SidebarFoot): the sidebar then runs the full height.
+   * SidebarNav, SidebarFoot): the sidebar then runs the full height. Not
+   * rendered while the `narrow` layout is in effect: its bar replaces it.
    */
   topBar?: ReactNode;
   /** <Sidebar>; omit on settings-style pages. */
@@ -43,6 +44,7 @@ export interface AppShellProps {
    * and focus stays in the sidebar and the overlays opened from it. Escape,
    * the scrim, a link or a navigation closes it; focus then returns to Menu,
    * or goes to the main pane after a link to another page or a navigation.
+   * Applies to pages with a sidebar or `narrowNav`.
    */
   narrow?: string | undefined;
   /**
@@ -53,6 +55,14 @@ export interface AppShellProps {
   narrowMenu?: "drawer" | "sheet" | undefined;
   /** The narrow bar's content after the Menu button (a Brand, a way back). */
   narrowBar?: ReactNode;
+  /**
+   * The app's navigation for the narrow menu, in a shell whose top bar
+   * carries it (a space switch, the tabs as SidebarNav links, a SidebarFoot
+   * with status and theme). The menu shows it first, then the page's
+   * sidebar, in one scroll container; pages without a sidebar get the
+   * narrow layout too.
+   */
+  narrowNav?: ReactNode;
   /**
    * Keep the narrow sidebar open for selected links, such as section switches
    * inside the sidebar. Their matching URL change also keeps it open; other
@@ -272,6 +282,7 @@ export function AppShell({
   narrow: narrowQuery,
   narrowMenu = "drawer",
   narrowBar,
+  narrowNav,
   sidebarStorageKey,
   sidebarMin = 220,
   sidebarMax = 480,
@@ -320,11 +331,15 @@ export function AppShell({
     return () => setToggles((list) => list.filter((t) => t !== toggle));
   }, []);
   const [geo, setGeo] = useState({ frame: 0, drawer: 0 });
-  const hasTopBar = topBar !== undefined && topBar !== null && topBar !== false;
   const hasSidebar =
     sidebar !== undefined && sidebar !== null && sidebar !== false;
+  const hasNarrowNav =
+    narrowNav !== undefined && narrowNav !== null && narrowNav !== false;
   const hasDrawer = drawer !== undefined && drawer !== null && drawer !== false;
-  const narrow = useMediaQuery(narrowQuery) && hasSidebar;
+  const narrow = useMediaQuery(narrowQuery) && (hasSidebar || hasNarrowNav);
+  // While narrow, the narrow bar replaces the top bar.
+  const hasTopBar =
+    !narrow && topBar !== undefined && topBar !== null && topBar !== false;
   const sheet = narrow && narrowMenu === "sheet";
   const [menuWanted, setMenuWanted] = useState(false);
   const menuOpen = narrow && menuWanted;
@@ -737,7 +752,7 @@ export function AppShell({
               {sidebarRail}
             </div>
           ) : null}
-          {hasSidebar ? (
+          {hasSidebar || narrow ? (
             <div
               className="wb-sidebar-pane"
               id={paneId}
@@ -763,7 +778,20 @@ export function AppShell({
               <SidebarToggleRegistry.Provider value={null}>
                 {narrowQuery ? (
                   <OverlayScope layers={menuLayers} owner={menuOwner}>
-                    {sidebar}
+                    {/* The sidebar keeps its place in the tree as the layout
+                        changes, so its state survives a rotation. */}
+                    {hasNarrowNav ? (
+                      <div className="wb-narrow-menu">
+                        {narrow ? (
+                          <div className="wb-sidebar wb-narrow-nav">
+                            {narrowNav}
+                          </div>
+                        ) : null}
+                        {sidebar}
+                      </div>
+                    ) : (
+                      sidebar
+                    )}
                   </OverlayScope>
                 ) : (
                   sidebar
