@@ -182,6 +182,10 @@ describe("AppShell narrow layout", () => {
     expect(screen.getByText("Bar title")).toBeVisible();
     expect(nav()).toBeNull();
     expect(menu()).toHaveAttribute("aria-expanded", "false");
+    expect(menu().querySelector("svg path")).toHaveAttribute(
+      "d",
+      "M2.5 4h11M2.5 8h11M2.5 12h11",
+    );
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeTruthy();
 
     await user.click(menu());
