@@ -801,10 +801,15 @@ in one scroll container:
   space switch.
 
 Independently of the shell, at 760px and below and on coarse pointers
-(`touch.css`), buttons, text fields, selects and copy buttons are at least
-44px tall (icon buttons 44px wide too), tabs, segments, checkbox rows and
-switch labels 40px, and text fields use 16px text so mobile browsers don't
-zoom into them. `useMediaQuery(query)` follows a media query from React.
+(`touch.css`), buttons, text fields (`FilterInput` and `Combobox` included),
+selects, copy buttons and `TopSearch` are at least 44px tall (icon buttons
+and an icon-only `TopSearch` 44px wide too); tabs, top-bar `NavTab`s,
+segments, checkbox rows, switch labels and sidebar rows and checks 40px; a
+`Combobox` toggle keeps its look with a 40px target around it; and text
+fields use 16px text so mobile browsers don't zoom into them. Without hover
+(`(hover: none)`, touch screens), keyboard-only hints are hidden: the keys
+in `ListFooter`, the `/` in a `FilterInput` and the palette's key legend.
+`useMediaQuery(query)` follows a media query from React.
 
 ## Tokens
 

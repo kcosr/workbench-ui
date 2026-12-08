@@ -293,10 +293,20 @@ describe("table cell vertical alignment", () => {
 describe("touch targets", () => {
   const touch = read("touch.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
-  it("apply only on narrow viewports and coarse pointers", () => {
+  it("apply only on narrow viewports and coarse pointers; hints hide without hover", () => {
     const media = /@media\s*([^{]+)\{/g;
     const queries = [...touch.matchAll(media)].map((m) => m[1]?.trim());
-    expect(queries).toEqual(["(max-width: 760px), (pointer: coarse)"]);
+    expect(queries).toEqual([
+      "(max-width: 760px), (pointer: coarse)",
+      "(hover: none)",
+    ]);
+    const hover = touch.slice(touch.indexOf("(hover: none)"));
+    for (const hint of [
+      ".wb-list-foot > span:has(> .wb-kbd)",
+      ".wb-filter > .wb-kbd",
+      ".wb-palette-foot",
+    ])
+      expect(hover).toContain(hint);
   });
 
   it("make buttons and fields 44px tall with 16px field text", () => {
@@ -309,5 +319,8 @@ describe("touch targets", () => {
     expect(block(".wb-input,\n    .wb-input--mono")).toContain(
       "font-size: 16px",
     );
+    const fields = /([^{}]*)\{\s*font-size: 16px;\s*\}/.exec(touch)?.[1];
+    for (const field of [".wb-filter-input", ".wb-combo-input"])
+      expect(fields).toContain(field);
   });
 });
