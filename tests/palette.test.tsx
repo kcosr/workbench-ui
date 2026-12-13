@@ -129,6 +129,37 @@ describe("palette search and feedback", () => {
     expect(earlier.onSelect).not.toHaveBeenCalled();
   });
 
+  it("keeps the first revealed item selected when an earlier group arrives after Show all", async () => {
+    const user = userEvent.setup();
+    const people = pending<readonly PaletteItem[]>();
+    const revealed = item("Journal");
+    render(
+      <CommandPalette
+        open
+        onClose={vi.fn()}
+        debounceMs={0}
+        query="j"
+        sources={[
+          { id: "people", title: "People", search: () => people.promise },
+          {
+            id: "files",
+            title: "Files",
+            limit: 1,
+            items: [item("Journey"), revealed],
+          },
+        ]}
+      />,
+    );
+    const selected = () => screen.getByRole("option", { selected: true });
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(selected()).toHaveAccessibleName("Journal");
+    await act(async () => people.resolve([item("Jules")]));
+    await screen.findByRole("option", { name: "Jules" });
+    expect(selected()).toHaveAccessibleName("Journal");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(revealed.onSelect).toHaveBeenCalledOnce());
+  });
+
   it("reports independent loading/errors and retries only the failed remote source", async () => {
     const user = userEvent.setup();
     const first = pending<readonly PaletteItem[]>();

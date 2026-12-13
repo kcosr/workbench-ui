@@ -252,6 +252,7 @@ function PaletteSurface({
 
   const sections = useMemo(() => {
     const out: Section[] = [];
+    let offset = 0;
     for (const s of sources) {
       if (!q && s.showWhenEmpty === false) continue;
       const limit = Math.max(1, s.limit ?? (q ? 6 : 5));
@@ -278,12 +279,20 @@ function PaletteSurface({
         ...(showAll ? items : items.slice(0, limit)),
       ];
       if (!showAll && items.length > limit) {
+        const revealed = items[visible.length]!;
+        const index = offset + visible.length;
         visible.push({
           id: `palette-expand-${s.id}`,
           label: `Show all ${items.length} ${s.title}`,
           keepOpen: true,
           control: "expand",
-          onSelect: () =>
+          onSelect: () => {
+            setHighlight({
+              source: s.id,
+              id: revealed.id,
+              control: undefined,
+              index,
+            });
             setExpanded((previous) => ({
               query: q,
               scope,
@@ -293,7 +302,8 @@ function PaletteSurface({
                   : []),
                 s.id,
               ],
-            })),
+            }));
+          },
         });
       }
       if (!loading && ((s.error && s.onRetry) || remoteError)) {
@@ -311,6 +321,7 @@ function PaletteSurface({
           },
         });
       }
+      offset += visible.length;
       if (visible.length || loading || error)
         out.push({ source: s, items: visible, loading, error });
     }
