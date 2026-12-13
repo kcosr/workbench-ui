@@ -353,7 +353,12 @@ function PaletteSurface({
     .join(" ");
   const resultCount = flat.filter(({ item }) => !item.control).length;
   const announcement =
-    feedback || (resultCount ? `${resultCount} results.` : emptyText);
+    feedback ||
+    (resultCount === 1
+      ? "1 result."
+      : resultCount
+        ? `${resultCount} results.`
+        : emptyText);
 
   useEffect(() => {
     setHighlight(null);

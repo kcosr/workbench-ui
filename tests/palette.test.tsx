@@ -45,7 +45,7 @@ describe("palette search and feedback", () => {
         />,
       );
       const status = screen.getByRole("status");
-      expect(status).toHaveTextContent("1 results.");
+      expect(status).toHaveTextContent("1 result.");
       await user.type(screen.getByRole("combobox"), "unmatched");
       expect(screen.getByRole("status")).toBe(status);
       expect(status).toHaveTextContent(emptyText);
@@ -55,7 +55,7 @@ describe("palette search and feedback", () => {
       expect(screen.getByRole("listbox")).toHaveTextContent(emptyText);
       await user.clear(screen.getByRole("combobox"));
       expect(screen.getByRole("status")).toBe(status);
-      expect(status).toHaveTextContent("1 results.");
+      expect(status).toHaveTextContent("1 result.");
     },
   );
 
@@ -405,7 +405,7 @@ describe("application-owned palette steps", () => {
     expect(repository.querySelector("strong")).toHaveTextContent("Repository");
     expect(screen.getByTestId("rich-icon")).toBeInTheDocument();
     expect(repository.querySelector("em")).toHaveTextContent("Private");
-    expect(screen.getByRole("status")).toHaveTextContent("1 results.");
+    expect(screen.getByRole("status")).toHaveTextContent("1 result.");
     await user.type(input, "repo");
     expect(repository.querySelector("strong")).toHaveAttribute(
       "data-query",
