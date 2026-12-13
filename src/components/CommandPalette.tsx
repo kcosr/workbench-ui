@@ -21,6 +21,7 @@ import type { IconName } from "./Icon";
 import { Spinner } from "./Spinner";
 
 export interface PaletteItem {
+  /** Stable within a source, so keyboard selection follows asynchronous results. */
   id: string;
   label: string;
   /** Custom non-interactive label content; label remains the searchable, accessible text. */
@@ -138,7 +139,12 @@ function PaletteSurface({
     onQueryChange?.(next);
   };
   const scope = step?.id ?? "";
-  const [index, setIndex] = useState(0);
+  const [highlight, setHighlight] = useState<{
+    source: string;
+    id: string;
+    control: PaletteOption["control"];
+    index: number;
+  } | null>(null);
   const [remote, setRemote] = useState<Record<string, Remote>>({});
   const retrySources = useRef(new Map<string, () => void>());
   const [expanded, setExpanded] = useState<{
@@ -311,8 +317,33 @@ function PaletteSurface({
     return out;
   }, [sources, q, scope, remote, expanded]);
 
-  const flat = sections.flatMap((s) => s.items);
-  const cur = Math.min(index, Math.max(0, flat.length - 1));
+  // Until the user moves, prefer the first result. After that, earlier groups may
+  // finish loading without changing what Enter opens. An expanded "Show all"
+  // row leaves its position to the first result it revealed.
+  const flat = sections.flatMap(({ source, items }) =>
+    items.map((item) => ({ source: source.id, item })),
+  );
+  const select = (index: number) => {
+    const row = flat[index];
+    if (!row) return;
+    const {
+      source,
+      item: { id, control },
+    } = row;
+    setHighlight({ source, id, control, index });
+  };
+  const found = highlight
+    ? flat.findIndex(
+        ({ source, item }) =>
+          source === highlight.source &&
+          item.id === highlight.id &&
+          item.control === highlight.control,
+      )
+    : -1;
+  const cur =
+    found >= 0
+      ? found
+      : Math.min(highlight?.index ?? 0, Math.max(0, flat.length - 1));
   const loading = sections.some((section) => section.loading);
   const feedback = sections
     .flatMap((section) => [
@@ -320,12 +351,12 @@ function PaletteSurface({
       ...(section.error ? [section.error] : []),
     ])
     .join(" ");
-  const resultCount = flat.filter((item) => !item.control).length;
+  const resultCount = flat.filter(({ item }) => !item.control).length;
   const announcement =
     feedback || (resultCount ? `${resultCount} results.` : emptyText);
 
   useEffect(() => {
-    setIndex(0);
+    setHighlight(null);
     setExpanded({ query: q, scope, sources: [] });
   }, [q, scope]);
   useEffect(() => {
@@ -368,13 +399,13 @@ function PaletteSurface({
     const n = Math.max(1, flat.length);
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setIndex((cur + 1) % n);
+      select((cur + 1) % n);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setIndex((cur - 1 + n) % n);
+      select((cur - 1 + n) % n);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      run(flat[cur]);
+      run(flat[cur]?.item);
     }
   };
 
@@ -482,7 +513,7 @@ function PaletteSurface({
                       }
                       className="wb-palette-item"
                       onMouseMove={() => {
-                        if (i !== cur) setIndex(i);
+                        if (i !== cur || !highlight) select(i);
                       }}
                       onMouseDown={(event) => {
                         // Internal actions keep the palette open: retain typing and arrow-key focus.

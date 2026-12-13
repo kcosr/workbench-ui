@@ -97,6 +97,38 @@ describe("palette search and feedback", () => {
     expect(input).toHaveFocus();
   });
 
+  it("keeps the highlighted result when another group finishes above it", async () => {
+    const user = userEvent.setup();
+    const late = pending<readonly PaletteItem[]>();
+    const earlier = { ...item("Jules"), id: "42" };
+    const picked = { ...item("Journal"), id: "42" };
+    const search = vi.fn(() => late.promise);
+    render(
+      <CommandPalette
+        open
+        onClose={vi.fn()}
+        debounceMs={0}
+        sources={[
+          { id: "people", title: "People", search },
+          { id: "files", title: "Files", items: [item("Journey"), picked] },
+        ]}
+      />,
+    );
+    const input = screen.getByRole("combobox");
+    await user.type(input, "j");
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    await user.keyboard("{ArrowDown}");
+    const selected = () => screen.getByRole("option", { selected: true });
+    expect(selected()).toHaveAccessibleName("Journal");
+    await act(async () => late.resolve([earlier]));
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(selected()).toHaveAccessibleName("Journal");
+    expect(input).toHaveAttribute("aria-activedescendant", selected().id);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(picked.onSelect).toHaveBeenCalledOnce());
+    expect(earlier.onSelect).not.toHaveBeenCalled();
+  });
+
   it("reports independent loading/errors and retries only the failed remote source", async () => {
     const user = userEvent.setup();
     const first = pending<readonly PaletteItem[]>();
