@@ -160,6 +160,40 @@ describe("palette search and feedback", () => {
     await waitFor(() => expect(revealed.onSelect).toHaveBeenCalledOnce());
   });
 
+  it("preserves completed and pending searches when a different source joins or leaves", async () => {
+    const files = pending<readonly PaletteItem[]>();
+    const searchFiles = vi.fn(
+      (_query: string, _signal: AbortSignal) => files.promise,
+    );
+    const searchPeople = vi.fn(async () => [item("Jules")]);
+    const searchPlaces = vi.fn(
+      (_query: string, _signal: AbortSignal) =>
+        pending<readonly PaletteItem[]>().promise,
+    );
+    const initial = [
+      { id: "people", title: "People", search: searchPeople },
+      { id: "files", title: "Files", search: searchFiles },
+    ];
+    const places = { id: "places", title: "Places", search: searchPlaces };
+    const props = { open: true, query: "j", onClose: vi.fn(), debounceMs: 0 };
+    const { rerender } = render(
+      <CommandPalette {...props} sources={initial} />,
+    );
+    const person = await screen.findByRole("option", { name: "Jules" });
+    await waitFor(() => expect(searchFiles).toHaveBeenCalledOnce());
+    rerender(<CommandPalette {...props} sources={[places, ...initial]} />);
+    expect(person).toBeInTheDocument();
+    await waitFor(() => expect(searchPlaces).toHaveBeenCalledOnce());
+    expect(searchFiles.mock.calls[0]![1].aborted).toBe(false);
+    await act(async () => files.resolve([item("Journal")]));
+    const file = await screen.findByRole("option", { name: "Journal" });
+    rerender(<CommandPalette {...props} sources={initial} />);
+    expect(searchPlaces.mock.calls[0]![1].aborted).toBe(true);
+    expect(file).toBeInTheDocument();
+    expect(searchFiles).toHaveBeenCalledOnce();
+    expect(searchPeople).toHaveBeenCalledOnce();
+  });
+
   it("reports independent loading/errors and retries only the failed remote source", async () => {
     const user = userEvent.setup();
     const first = pending<readonly PaletteItem[]>();

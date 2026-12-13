@@ -146,7 +146,9 @@ function PaletteSurface({
     index: number;
   } | null>(null);
   const [remote, setRemote] = useState<Record<string, Remote>>({});
-  const retrySources = useRef(new Map<string, () => void>());
+  const searches = useRef(
+    new Map<string, { cancel: () => void; retry: () => void }>(),
+  );
   const [expanded, setExpanded] = useState<{
     query: string;
     scope: string;
@@ -173,24 +175,40 @@ function PaletteSurface({
   useEffect(() => {
     sourcesRef.current = sources;
   });
+  // A query or step change invalidates the whole result set. Adding a source to
+  // this query must not restart a sibling request or erase a finished group.
   useEffect(() => {
+    const requests = searches.current;
+    setRemote((previous) => (Object.keys(previous).length ? {} : previous));
+    return () => {
+      for (const request of requests.values()) request.cancel();
+      requests.clear();
+    };
+  }, [q, scope, debounceMs]);
+  useEffect(() => {
+    const requests = searches.current;
     const active = sourcesRef.current.filter(
       (s) =>
         s.search &&
         q.length >= (s.minQuery ?? 1) &&
         (q || s.showWhenEmpty !== false),
     );
-    const controllers = new Map<string, AbortController>();
-    const timers = new Map<string, ReturnType<typeof setTimeout>>();
-    const retries = new Map<string, () => void>();
-    setRemote({});
+    const ids = new Set(active.map((source) => source.id));
+    for (const [id, request] of requests) {
+      if (ids.has(id)) continue;
+      request.cancel();
+      requests.delete(id);
+      setRemote((previous) => {
+        const next = { ...previous };
+        delete next[id];
+        return next;
+      });
+    }
     const start = (id: string) => {
       const source = sourcesRef.current.find((s) => s.id === id);
       if (!source?.search) return;
-      controllers.get(id)?.abort();
-      clearTimeout(timers.get(id));
+      requests.get(id)?.cancel();
       const ctrl = new AbortController();
-      controllers.set(id, ctrl);
       setRemote((prev) => ({
         ...prev,
         [id]: {
@@ -204,50 +222,47 @@ function PaletteSurface({
         },
       }));
       const search = source.search;
-      timers.set(
-        id,
-        setTimeout(() => {
-          // Promise wrapping also reports synchronous failures from source adapters.
-          Promise.resolve()
-            .then(() => search(q, ctrl.signal))
-            .then(
-              (items) => {
-                if (ctrl.signal.aborted) return;
-                setRemote((prev) => ({
-                  ...prev,
-                  [id]: { query: q, scope, items, loading: false },
-                }));
-              },
-              () => {
-                if (ctrl.signal.aborted) return;
-                setRemote((prev) => ({
-                  ...prev,
-                  [id]: {
-                    query: q,
-                    scope,
-                    items:
-                      prev[id]?.query === q && prev[id]?.scope === scope
-                        ? prev[id]!.items
-                        : [],
-                    loading: false,
-                    error: `Could not search ${source.title}. Try again.`,
-                  },
-                }));
-              },
-            );
-        }, debounceMs),
-      );
+      const timer = setTimeout(() => {
+        // Promise wrapping also reports synchronous failures from source adapters.
+        Promise.resolve()
+          .then(() => search(q, ctrl.signal))
+          .then(
+            (items) => {
+              if (ctrl.signal.aborted) return;
+              setRemote((prev) => ({
+                ...prev,
+                [id]: { query: q, scope, items, loading: false },
+              }));
+            },
+            () => {
+              if (ctrl.signal.aborted) return;
+              setRemote((prev) => ({
+                ...prev,
+                [id]: {
+                  query: q,
+                  scope,
+                  items:
+                    prev[id]?.query === q && prev[id]?.scope === scope
+                      ? prev[id]!.items
+                      : [],
+                  loading: false,
+                  error: `Could not search ${source.title}. Try again.`,
+                },
+              }));
+            },
+          );
+      }, debounceMs);
+      requests.set(id, {
+        cancel() {
+          clearTimeout(timer);
+          ctrl.abort();
+        },
+        retry: () => start(id),
+      });
     };
-    for (const source of active) {
-      retries.set(source.id, () => start(source.id));
-      start(source.id);
+    for (const id of ids) {
+      if (!requests.has(id)) start(id);
     }
-    retrySources.current = retries;
-    return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
-      for (const controller of controllers.values()) controller.abort();
-      retrySources.current = new Map();
-    };
   }, [q, scope, searchKey, debounceMs]);
 
   const sections = useMemo(() => {
@@ -316,7 +331,7 @@ function PaletteSurface({
           onSelect: () => {
             // An external query and remote search can fail independently.
             // Retry only the failed operations, including both when needed.
-            if (remoteError) retrySources.current.get(s.id)?.();
+            if (remoteError) searches.current.get(s.id)?.retry();
             if (s.error) s.onRetry?.();
           },
         });
