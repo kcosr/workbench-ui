@@ -442,8 +442,15 @@ describe("showSidebar / hideSidebar", () => {
 });
 
 describe("icons", () => {
-  it("includes branch, comment, diff and notebook, drawn as 1.5 stroke paths", () => {
-    for (const name of ["branch", "comment", "diff", "notebook"] as const) {
+  it("includes branch, circle-play, comment, diff, folder and notebook, drawn as 1.5 stroke paths", () => {
+    for (const name of [
+      "branch",
+      "circle-play",
+      "comment",
+      "diff",
+      "folder",
+      "notebook",
+    ] as const) {
       expect(iconNames).toContain(name);
       const { container, unmount } = render(<Icon name={name} />);
       const svg = container.querySelector("svg.wb-icon");
