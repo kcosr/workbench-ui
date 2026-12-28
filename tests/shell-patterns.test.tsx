@@ -445,11 +445,13 @@ describe("showSidebar / hideSidebar", () => {
 });
 
 describe("icons", () => {
-  it("includes branch, comment, diff, notebook and ticket, drawn as 1.5 stroke paths", () => {
+  it("draws the listed icons with 1.5 stroke paths", () => {
     for (const name of [
       "branch",
+      "circle-play",
       "comment",
       "diff",
+      "folder",
       "notebook",
       "ticket",
     ] as const) {

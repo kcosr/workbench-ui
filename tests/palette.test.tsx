@@ -45,7 +45,7 @@ describe("palette search and feedback", () => {
         />,
       );
       const status = screen.getByRole("status");
-      expect(status).toHaveTextContent("1 results.");
+      expect(status).toHaveTextContent("1 result.");
       await user.type(screen.getByRole("combobox"), "unmatched");
       expect(screen.getByRole("status")).toBe(status);
       expect(status).toHaveTextContent(emptyText);
@@ -55,7 +55,7 @@ describe("palette search and feedback", () => {
       expect(screen.getByRole("listbox")).toHaveTextContent(emptyText);
       await user.clear(screen.getByRole("combobox"));
       expect(screen.getByRole("status")).toBe(status);
-      expect(status).toHaveTextContent("1 results.");
+      expect(status).toHaveTextContent("1 result.");
     },
   );
 
@@ -95,6 +95,103 @@ describe("palette search and feedback", () => {
     await user.keyboard("{ArrowDown}{Enter}");
     expect(screen.getAllByRole("option")).toHaveLength(3);
     expect(input).toHaveFocus();
+  });
+
+  it("keeps the highlighted result when another group finishes above it", async () => {
+    const user = userEvent.setup();
+    const late = pending<readonly PaletteItem[]>();
+    const earlier = { ...item("Jules"), id: "42" };
+    const picked = { ...item("Journal"), id: "42" };
+    const search = vi.fn(() => late.promise);
+    render(
+      <CommandPalette
+        open
+        onClose={vi.fn()}
+        debounceMs={0}
+        sources={[
+          { id: "people", title: "People", search },
+          { id: "files", title: "Files", items: [item("Journey"), picked] },
+        ]}
+      />,
+    );
+    const input = screen.getByRole("combobox");
+    await user.type(input, "j");
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    await user.keyboard("{ArrowDown}");
+    const selected = () => screen.getByRole("option", { selected: true });
+    expect(selected()).toHaveAccessibleName("Journal");
+    await act(async () => late.resolve([earlier]));
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(selected()).toHaveAccessibleName("Journal");
+    expect(input).toHaveAttribute("aria-activedescendant", selected().id);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(picked.onSelect).toHaveBeenCalledOnce());
+    expect(earlier.onSelect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the first revealed item selected when an earlier group arrives after Show all", async () => {
+    const user = userEvent.setup();
+    const people = pending<readonly PaletteItem[]>();
+    const revealed = item("Journal");
+    render(
+      <CommandPalette
+        open
+        onClose={vi.fn()}
+        debounceMs={0}
+        query="j"
+        sources={[
+          { id: "people", title: "People", search: () => people.promise },
+          {
+            id: "files",
+            title: "Files",
+            limit: 1,
+            items: [item("Journey"), revealed],
+          },
+        ]}
+      />,
+    );
+    const selected = () => screen.getByRole("option", { selected: true });
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(selected()).toHaveAccessibleName("Journal");
+    await act(async () => people.resolve([item("Jules")]));
+    await screen.findByRole("option", { name: "Jules" });
+    expect(selected()).toHaveAccessibleName("Journal");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(revealed.onSelect).toHaveBeenCalledOnce());
+  });
+
+  it("preserves completed and pending searches when a different source joins or leaves", async () => {
+    const files = pending<readonly PaletteItem[]>();
+    const searchFiles = vi.fn(
+      (_query: string, _signal: AbortSignal) => files.promise,
+    );
+    const searchPeople = vi.fn(async () => [item("Jules")]);
+    const searchPlaces = vi.fn(
+      (_query: string, _signal: AbortSignal) =>
+        pending<readonly PaletteItem[]>().promise,
+    );
+    const initial = [
+      { id: "people", title: "People", search: searchPeople },
+      { id: "files", title: "Files", search: searchFiles },
+    ];
+    const places = { id: "places", title: "Places", search: searchPlaces };
+    const props = { open: true, query: "j", onClose: vi.fn(), debounceMs: 0 };
+    const { rerender } = render(
+      <CommandPalette {...props} sources={initial} />,
+    );
+    const person = await screen.findByRole("option", { name: "Jules" });
+    await waitFor(() => expect(searchFiles).toHaveBeenCalledOnce());
+    rerender(<CommandPalette {...props} sources={[places, ...initial]} />);
+    expect(person).toBeInTheDocument();
+    await waitFor(() => expect(searchPlaces).toHaveBeenCalledOnce());
+    expect(searchFiles.mock.calls[0]![1].aborted).toBe(false);
+    await act(async () => files.resolve([item("Journal")]));
+    const file = await screen.findByRole("option", { name: "Journal" });
+    rerender(<CommandPalette {...props} sources={initial} />);
+    expect(searchPlaces.mock.calls[0]![1].aborted).toBe(true);
+    expect(file).toBeInTheDocument();
+    expect(searchFiles).toHaveBeenCalledOnce();
+    expect(searchPeople).toHaveBeenCalledOnce();
   });
 
   it("reports independent loading/errors and retries only the failed remote source", async () => {
@@ -373,7 +470,7 @@ describe("application-owned palette steps", () => {
     expect(repository.querySelector("strong")).toHaveTextContent("Repository");
     expect(screen.getByTestId("rich-icon")).toBeInTheDocument();
     expect(repository.querySelector("em")).toHaveTextContent("Private");
-    expect(screen.getByRole("status")).toHaveTextContent("1 results.");
+    expect(screen.getByRole("status")).toHaveTextContent("1 result.");
     await user.type(input, "repo");
     expect(repository.querySelector("strong")).toHaveAttribute(
       "data-query",

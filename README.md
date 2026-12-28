@@ -1647,9 +1647,9 @@ state, so disable it while its action runs.
   active in the label yourself: ``label={`Visibility: ${current}`}``.
 - `Icon({ name, title?, size? })` — 16px stroke icons; `iconNames` lists them
   (pull request and issue states, merge, commit, fork, branch, tag, ticket, star, sparkles, pin,
-  diff, comment, gear, user(s), shield(-check), flag, key, lock/unlock, search,
+  diff, comment, folder, gear, user(s), shield(-check), flag, key, lock/unlock, search,
   x, check, chevrons, plus/minus, trash, pencil, compose, copy, external, refresh,
-  pause, play, filter, sun, moon, monitor, log-out, list, menu, calendar, clock,
+  pause, play, circle-play, filter, sun, moon, monitor, log-out, list, menu, calendar, clock,
   alert(-circle), info, help, eye(-off), more, grip, arrows, database, server,
   activity, trending-up, file(-text), code, braces, sidebar, command, home,
   link, download, upload, globe, zap, bell, history, flask, inbox, package, table,
@@ -1853,9 +1853,13 @@ const remove = async () => {
   keyword matches, keeping source order for ties. Punctuation is literal; each
   matched word is highlighted. A long hint truncates before the label does.
   A function-valued `items(query)` returns already filtered and ranked rows.
+- Give each item a stable, unique `id` within its source. Once the user
+  highlights a result, Enter opens that result even if another group loads
+  above it. Show all highlights the first newly revealed result.
 - Async `search` is debounced (160ms by default) and receives an AbortSignal.
   Old-query and old-step results are excluded, even when a source ignores abort.
-  Source IDs identify searches; use distinct IDs for distinct data sources.
+  Give each source a distinct ID. Adding or removing a source for the same
+  query and step preserves other sources' results and pending searches.
   `minQuery` defaults to 1; set 0 to search on an empty query. `limit` defaults
   to 6 with a query, 5 without; Show all expands a section instead of silently
   dropping results. Expansion resets when the query or step changes.
