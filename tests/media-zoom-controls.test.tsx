@@ -109,6 +109,29 @@ describe("MediaZoomControls", () => {
     expect(callbacks.onZoomIn).toHaveBeenCalledOnce();
   });
 
+  it("places viewer actions after actual size in the keyboard order", async () => {
+    const user = userEvent.setup();
+    const rotate = vi.fn();
+    render(
+      <MediaZoomControls
+        {...props()}
+        trailingActions={
+          <button type="button" onClick={rotate}>
+            Rotate
+          </button>
+        }
+      />,
+    );
+    const controls = within(
+      screen.getByRole("group", { name: "Example preview zoom" }),
+    );
+    controls.getByRole("button", { name: "Actual size (100%)" }).focus();
+    await user.tab();
+    expect(controls.getByRole("button", { name: "Rotate" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(rotate).toHaveBeenCalledOnce();
+  });
+
   it("offers optional presets and restores percentage focus after choosing", async () => {
     const onZoomToPercent = vi.fn();
     const user = userEvent.setup();
